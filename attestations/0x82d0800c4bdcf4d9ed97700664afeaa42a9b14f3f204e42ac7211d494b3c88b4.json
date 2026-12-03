@@ -1,0 +1,51 @@
+{
+  "hash": "0x82d0800c4bdcf4d9ed97700664afeaa42a9b14f3f204e42ac7211d494b3c88b4",
+  "payload": {
+    "version": "sentinel-attestation/1",
+    "token": "0x3d8aa40669c2c43d2b0ae7777e53efd679da08f6",
+    "chainId": 11155111,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0x32890bfff1118c219aa4ed0a438144d27e87adcf075af82d956c6dd1d4f96e5a",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "PASS",
+        "reason": "No proxy pattern detected"
+      },
+      {
+        "id": "owner-powers",
+        "status": "PASS",
+        "reason": "No dangerous owner powers detected"
+      },
+      {
+        "id": "source",
+        "status": "WARN",
+        "reason": "No verified source on Sourcify; bytecode analysis only"
+      },
+      {
+        "id": "liquidity",
+        "status": "PASS",
+        "reason": "LP 90.0% burned (locked by burn)"
+      },
+      {
+        "id": "honeypot",
+        "status": "PASS",
+        "reason": "Transfer simulations succeeded (buy/sell paths open)"
+      }
+    ],
+    "verdict": "PASS",
+    "gateDecision": "EXECUTE",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "GRANTED"
+      }
+    ],
+    "timestamp": "2026-12-03T23:47:25.268Z"
+  }
+}

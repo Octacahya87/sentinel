@@ -84,18 +84,19 @@ Collected from the first testnet transaction onward. Explorer: https://sepolia.e
 
 | What | Evidence |
 |---|---|
-| ENS name (Sepolia ENSv2) | `sentinel.octacahya.eth` — registration txs in [`ens/deployment.json`](ens/deployment.json) |
-| ENS resolver (Permissioned Resolver proxy) | see `ens/deployment.json` |
-| Subregistry (UserRegistry proxy) | see `ens/deployment.json` |
-| Live resolution proof | `npm run ens:verify` + the live demo page |
-| Mainnet mirror | payload + simulated gas in [`ens/mainnet-mirror-payload.json`](ens/mainnet-mirror-payload.json) |
-| Demo token deployments | [`deployments/test-tokens.json`](deployments/test-tokens.json) |
-| Attestations | [`attestations/index.json`](attestations/index.json) — hashes match ENS `com.sentinel.attestation` |
+| ENS name (Sepolia ENSv2) | `sentinel.octacahya.eth` registered 4 Dec 2026 — register tx [`0x5fe37e33…`](https://sepolia.etherscan.io/tx/0x5fe37e33c248eb9a850bd5ef6f0c133d696a14e6d3c964daca32be2755c1f76e), subname tx [`0xdfdb250e…`](https://sepolia.etherscan.io/tx/0xdfdb250e5ecc35deda12fb64b9509e95a35bf16d5d6fc3873b77c1e04de240a6); full tx list in [`ens/deployment.json`](ens/deployment.json) |
+| ENS resolver (Permissioned Resolver proxy) | `0xddBF471886a8E7851df68CDDf7E6266172154B7b` (deploy tx `0x685d4e60…`) |
+| Subregistry (UserRegistry proxy) | `0xC879f0F6D7f027C1055c44b2D613442b953E0664` (deploy tx `0xeda4b356…`) |
+| Agent key (EAC-delegated) | `0x4DCe24FD8ddb9D312B98e8a63A944976d61D9fA0` — holds only `com.sentinel.attestation` + `com.sentinel.verdict` setter roles (grant txs `0x6f0812fa…`, `0xe75f2940…`) |
+| Live resolution proof | `npm run ens:verify` → `sentinel.octacahya.eth` resolves to the agent key; policy/capabilities/payment records readable via Universal Resolver; same reads render on the live demo page |
+| Latest attestation (ENS ↔ repo) | ENS `com.sentinel.attestation` = `0xf0c73cd77a51554cf67954eaca4c557622949df1df3d17d6066af60a38e19014` (publish tx `0xc422da4f…`); recompute it from [`attestations/0xf0c73cd7….json`](attestations/0xf0c73cd77a51554cf67954eaca4c557622949df1df3d17d6066af60a38e19014.json) |
+| Gate decisions (Day 1) | SAFE → EXECUTE/PASS · MINT → BLOCK (live-owner mint) · HONEY → BLOCK (blacklist + sell simulation reverted) · USDC → EXECUTE via canonical allowlist with scan recorded — all in [`attestations/index.json`](attestations/index.json) |
+| Mainnet mirror | Finding: v1 `octacahya.eth` expired 2025-12-25; name available on ENSv2 mainnet registrar at 8.000021 USDC/yr. Full re-registration payload + simulation (deploy proxies + commit gas-verified) in [`ens/mainnet-mirror-payload.json`](ens/mainnet-mirror-payload.json); broadcast needs the owner's signature + payment decision (Hacker Pack perk or ~8 USDC) |
+| Demo token deployments | Safe `0x3d8aa406…`, Mintable `0xc353cd1c…`, Honeypot `0x1f8c738e…`, DemoPair `0x726bd949…` — txs in [`deployments/test-tokens.json`](deployments/test-tokens.json) |
+| Sepolia funding | Google Cloud faucet 0.05 ETH to the build account, tx [`0x85054e93…`](https://sepolia.etherscan.io/tx/0x85054e933edd5839b6bb09ff7c5751743bd14ed2cf2cd018ca0fdade7136fd06) |
 | Uniswap quote smoke test | Day 1 PASS: `POST /v1/quote` WETH→USDC Sepolia, `routing: CLASSIC`, requestId `eb1c15920b47ade73faaad17eb93732d` (details in FEEDBACK.md) |
 | Test suite | `npm test` — 17 tests: safe PASS, mintable BLOCK, honeypot BLOCK, proxy BLOCK (EIP-1967 + `implementation()` getter), renounced-owner WARN, gate provider semantics, attestation hashing |
 | Fork validation | Full ENS registration + gate flow rehearsed on a Sepolia fork (anvil) before the real run: register → resolve → EAC attestation publish → hash matches ENS record |
-
-_(Rows fill in as Day-1 transactions land; this table is updated with real hashes, never placeholders presented as facts.)_
 
 ## Architecture
 

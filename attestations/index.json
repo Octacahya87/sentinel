@@ -1,0 +1,56 @@
+[
+  {
+    "hash": "0xf0c73cd77a51554cf67954eaca4c557622949df1df3d17d6066af60a38e19014",
+    "token": "0x3d8aa40669c2c43d2b0ae7777e53efd679da08f6",
+    "chainId": 11155111,
+    "verdict": "PASS",
+    "gateDecision": "EXECUTE",
+    "timestamp": "2026-12-03T23:49:38.709Z",
+    "file": "0xf0c73cd77a51554cf67954eaca4c557622949df1df3d17d6066af60a38e19014.json"
+  },
+  {
+    "hash": "0xee5ca78fc29c599ec4f449c14e6a1f7565ac510ed9a4b7ea4342c9467c53df3d",
+    "token": "0xc353cd1c90c4b0b7f37d33760b2385a8f87ea382",
+    "chainId": 11155111,
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "timestamp": "2026-12-03T23:48:58.288Z",
+    "file": "0xee5ca78fc29c599ec4f449c14e6a1f7565ac510ed9a4b7ea4342c9467c53df3d.json"
+  },
+  {
+    "hash": "0x82d0800c4bdcf4d9ed97700664afeaa42a9b14f3f204e42ac7211d494b3c88b4",
+    "token": "0x3d8aa40669c2c43d2b0ae7777e53efd679da08f6",
+    "chainId": 11155111,
+    "verdict": "PASS",
+    "gateDecision": "EXECUTE",
+    "timestamp": "2026-12-03T23:47:25.268Z",
+    "file": "0x82d0800c4bdcf4d9ed97700664afeaa42a9b14f3f204e42ac7211d494b3c88b4.json"
+  },
+  {
+    "hash": "0xc9726b038bfd7940aef7e343b27389770f59a8cdc0b6616da5e3a9a8307ccb0e",
+    "token": "0x1f8c738eb83308538574606fe2ceed457ad73093",
+    "chainId": 11155111,
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "timestamp": "2026-12-03T23:46:48.590Z",
+    "file": "0xc9726b038bfd7940aef7e343b27389770f59a8cdc0b6616da5e3a9a8307ccb0e.json"
+  },
+  {
+    "hash": "0x1748065fbb63993b2ce5e6fdec187343d9e506887ee0a04b8276840662db7f89",
+    "token": "0xc353cd1c90c4b0b7f37d33760b2385a8f87ea382",
+    "chainId": 11155111,
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "timestamp": "2026-12-03T23:46:12.365Z",
+    "file": "0x1748065fbb63993b2ce5e6fdec187343d9e506887ee0a04b8276840662db7f89.json"
+  },
+  {
+    "hash": "0x482ec21f7502b8c5bcd4cf4dddddcfe0387f55f07411945c883f93dcb4a13cc1",
+    "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "chainId": 11155111,
+    "verdict": "BLOCK",
+    "gateDecision": "EXECUTE",
+    "timestamp": "2026-12-03T23:45:40.217Z",
+    "file": "0x482ec21f7502b8c5bcd4cf4dddddcfe0387f55f07411945c883f93dcb4a13cc1.json"
+  }
+]

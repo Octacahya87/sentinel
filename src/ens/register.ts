@@ -270,6 +270,15 @@ export async function registerEns(): Promise<EnsDeployment> {
   }
   console.log(`EAC delegated attestation/verdict writes to agent ${agent.address}`);
 
+  // The agent key needs gas to publish attestations; top it up from the build account.
+  const agentBalance = await publicClient.getBalance({ address: agent.address });
+  if (agentBalance < 5_000_000_000_000_000n) {
+    const fundTx = await wallet.sendTransaction({ to: agent.address, value: 20_000_000_000_000_000n });
+    await publicClient.waitForTransactionReceipt({ hash: fundTx });
+    txs.fundAgent = fundTx;
+    console.log(`funded agent with 0.02 Sepolia ETH (${fundTx})`);
+  }
+
   const deployment: EnsDeployment = {
     parentName: PARENT_NAME,
     agentName: AGENT_NAME,

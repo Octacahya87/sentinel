@@ -1,0 +1,51 @@
+{
+  "hash": "0x1748065fbb63993b2ce5e6fdec187343d9e506887ee0a04b8276840662db7f89",
+  "payload": {
+    "version": "sentinel-attestation/1",
+    "token": "0xc353cd1c90c4b0b7f37d33760b2385a8f87ea382",
+    "chainId": 11155111,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0x32890bfff1118c219aa4ed0a438144d27e87adcf075af82d956c6dd1d4f96e5a",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "PASS",
+        "reason": "No proxy pattern detected"
+      },
+      {
+        "id": "owner-powers",
+        "status": "BLOCK",
+        "reason": "Live owner holds critical powers: mint"
+      },
+      {
+        "id": "source",
+        "status": "WARN",
+        "reason": "No verified source on Sourcify; bytecode analysis only"
+      },
+      {
+        "id": "liquidity",
+        "status": "PASS",
+        "reason": "LP 90.0% burned (locked by burn)"
+      },
+      {
+        "id": "honeypot",
+        "status": "BLOCK",
+        "reason": "Transfer simulation reverted: holder->pair (sell), holder->dead — sell/transfer path blocked"
+      }
+    ],
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "DENIED"
+      }
+    ],
+    "timestamp": "2026-12-03T23:46:12.365Z"
+  }
+}

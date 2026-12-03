@@ -1,0 +1,23 @@
+{
+  "chainId": 11155111,
+  "deployer": "0x4F40Cd570702e4c352a92De3919A62E6d876B6Bd",
+  "holder": "0x4DCe24FD8ddb9D312B98e8a63A944976d61D9fA0",
+  "addresses": {
+    "SafeToken": "0x3d8aa40669c2c43d2b0ae7777e53efd679da08f6",
+    "MintableToken": "0xc353cd1c90c4b0b7f37d33760b2385a8f87ea382",
+    "HoneypotToken": "0x1f8c738eb83308538574606fe2ceed457ad73093",
+    "DemoPair": "0x726bd9499d2ee7a3491c9b251c947ddc40e80e1f"
+  },
+  "txs": {
+    "deploy:SafeToken": "0x3ce4ca19a857edc016889697a8ae779816bcc0df204e8b0a8b5966db302e2f2b",
+    "deploy:MintableToken": "0x9479067fecd9e07c9d9d4842188ea09b95537ab9c34fba931c04eb2f4d19dc4d",
+    "deploy:HoneypotToken": "0xb5b34a77a65e44320b5d35b080074876999776c426af104c8c46a0c03ff4b06c",
+    "deploy:DemoPair": "0x248f242cd785f03a131d1fc3d36e90007e04ba81296d0a5a747636497023f598",
+    "honeypot:setPair": "0x0e825ec4495829b1d757ca346cd9efdf36955192c20ddcb638d4601413ccd8a2",
+    "fund:0x1f8c73->0x726bd9": "0x40bff4dd3366206ec0b8c3fca5d4804da46e4d8f493a60d8115379f51117dce6",
+    "fund:0x1f8c73->0x4DCe24": "0x001cc895b663c0b90c7c3ba2c26c8232e1f37b74419d13c5c9a33e98d94ef132",
+    "fund:0x3d8aa4->0x726bd9": "0x4ac239d9f0da2a329bc680782962f1dcbadcaf3ab64f06d111daa59d167ed2dc",
+    "fund:0x3d8aa4->0x4DCe24": "0x36e12223227d69805ba1eb8ff0e5a7b1e98c8c036795f188f31afaa08b2fa672"
+  },
+  "deployedAt": "2026-12-03T23:45:16.238Z"
+}

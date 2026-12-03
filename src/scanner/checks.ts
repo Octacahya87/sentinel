@@ -243,11 +243,23 @@ export async function checkHoneypot(reader: ChainReader, ctx: ScanContext): Prom
       simulations["pair->dead"] = "skipped";
     }
   }
-  if (ctx.holder && ctx.pair) {
-    simulations["holder->pair (sell)"] = await simulateTransfer(reader, ctx.token, ctx.holder, ctx.pair);
-  }
   if (ctx.holder) {
-    simulations["holder->dead"] = await simulateTransfer(reader, ctx.token, ctx.holder, DEAD);
+    // A zero-balance holder reverts on balance, not on a sell block — only
+    // simulate when the holder actually holds the token.
+    const holderBalance = await readUint(
+      reader,
+      ctx.token,
+      encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "balanceOf", args: [ctx.holder] }),
+    );
+    if (holderBalance !== undefined && holderBalance > 0n) {
+      if (ctx.pair) {
+        simulations["holder->pair (sell)"] = await simulateTransfer(reader, ctx.token, ctx.holder, ctx.pair);
+      }
+      simulations["holder->dead"] = await simulateTransfer(reader, ctx.token, ctx.holder, DEAD);
+    } else {
+      simulations["holder->pair (sell)"] = "skipped";
+      simulations["holder->dead"] = "skipped";
+    }
   }
 
   const ran = Object.entries(simulations).filter(([, v]) => v !== "skipped");

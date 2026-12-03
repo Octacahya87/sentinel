@@ -73,6 +73,8 @@ async function main(): Promise<void> {
     [addresses.HoneypotToken, holder],
     [addresses.SafeToken, addresses.DemoPair],
     [addresses.SafeToken, holder],
+    [addresses.MintableToken, addresses.DemoPair],
+    [addresses.MintableToken, holder],
   ] as Array<[Address, Address]>) {
     const tx = await wallet.writeContract({ address: token, abi: honeyAbi, functionName: "transfer", args: [to, 10_000n * 10n ** 18n] });
     await publicClient.waitForTransactionReceipt({ hash: tx });

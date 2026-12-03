@@ -1,0 +1,23 @@
+{
+  "parentName": "octacahya.eth",
+  "agentName": "sentinel.octacahya.eth",
+  "owner": "0x4F40Cd570702e4c352a92De3919A62E6d876B6Bd",
+  "agentAddress": "0x4DCe24FD8ddb9D312B98e8a63A944976d61D9fA0",
+  "resolver": "0xddBF471886a8E7851df68CDDf7E6266172154B7b",
+  "subregistry": "0xC879f0F6D7f027C1055c44b2D613442b953E0664",
+  "txs": {
+    "resolverDeploy": "0x685d4e603efeaa8cc7e00263eacbbc115f23b760359dd060baa28d1e3c7a1345",
+    "subregistryDeploy": "0xeda4b356ec2335733bc3924732a0679cab8e08c21f062c4565cdb01a8708dc9a",
+    "mockUsdcMint": "0x59698952e822639286c2ecab2f1a646c8f84463dd3215ceb57c12a7815a4f2c0",
+    "approve": "0x2e12da8f772e7b040372ca0a894e5019dfe7ce83bbb2c90927663feea1addf29",
+    "commit": "0xc19b22756ddd655cdf6d87abaa26ab3948adb358c88e70344d7767507b9acc44",
+    "registerParent": "0x5fe37e33c248eb9a850bd5ef6f0c133d696a14e6d3c964daca32be2755c1f76e",
+    "setParent": "0x1a85cbed8c31cf846e88f9bb8098e55eba3d05d2b79efab0d45d1863a9883695",
+    "registerSubname": "0xdfdb250e5ecc35deda12fb64b9509e95a35bf16d5d6fc3873b77c1e04de240a6",
+    "records": "0x5c4f371960fa3491e3f5d303af120190a7556a83c63094824a89f9a7c948d386",
+    "eac:com.sentinel.attestation": "0x6f0812fa68641cc3171c3dcb38d22b99af4a3b6457d20146dae871e837bcc643",
+    "eac:com.sentinel.verdict": "0xe75f294050b6bdfa25936b214d781a72edc137ab4c91af05f04a8ea8e5846b80",
+    "fundAgent": "0x1976b2a5390ee47ce50af44b92506143e12262b7b1ba47ad817c08a2f8bd359e"
+  },
+  "registeredAt": "2026-12-03T23:42:36.323Z"
+}
