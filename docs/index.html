@@ -106,7 +106,9 @@ async function loadIdentity() {
       row("payment preference", esc(records["com.sentinel.payment"])) +
       row("capabilities", esc(records["com.sentinel.capabilities"]));
     const verdict = records["com.sentinel.verdict"] ?? "";
-    const pill = verdict.startsWith("PASS") ? `<span class="pill pass">PASS</span>` : verdict.startsWith("BLOCK") ? `<span class="pill block">BLOCK</span>` : `<span class="pill pending">PENDING</span>`;
+    const scanVerdict = (verdict.match(/scan:(PASS|BLOCK)/) ?? [])[1] ?? (verdict.startsWith("PASS") ? "PASS" : verdict.startsWith("BLOCK") ? "BLOCK" : null);
+    const gateDecision = (verdict.match(/gate:(EXECUTE|BLOCK)/) ?? [])[1] ?? null;
+    const pill = gateDecision === "EXECUTE" ? `<span class="pill pass">EXECUTE</span>` : gateDecision === "BLOCK" || scanVerdict === "BLOCK" ? `<span class="pill block">BLOCK</span>` : scanVerdict === "PASS" ? `<span class="pill pass">PASS</span>` : `<span class="pill pending">PENDING</span>`;
     $("attestation").innerHTML =
       row("latest verdict", `${pill} ${esc(verdict)}`) +
       row("attestation hash", esc(records["com.sentinel.attestation"])) +
