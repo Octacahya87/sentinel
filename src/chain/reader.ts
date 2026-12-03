@@ -1,0 +1,47 @@
+import { createPublicClient, http, type Address, type Hex, type PublicClient } from "viem";
+import { mainnet, sepolia } from "viem/chains";
+
+/**
+ * The scanner never talks to viem directly. It depends on this narrow
+ * interface so unit tests can inject a fake chain and live runs use RPC.
+ */
+export interface ChainReader {
+  chainId: number;
+  getCode(address: Address): Promise<Hex | undefined>;
+  getStorageAt(address: Address, slot: Hex): Promise<Hex>;
+  /** eth_call; resolves with return data, rejects on revert. */
+  call(args: { to: Address; data: Hex; from?: Address }): Promise<Hex>;
+  getBalance(address: Address): Promise<bigint>;
+}
+
+export class ViemChainReader implements ChainReader {
+  readonly client: PublicClient;
+  constructor(
+    readonly chainId: number,
+    rpcUrl: string,
+  ) {
+    const chain = chainId === sepolia.id ? sepolia : chainId === mainnet.id ? mainnet : undefined;
+    this.client = createPublicClient({
+      chain,
+      transport: http(rpcUrl, { retryCount: 2, timeout: 20_000 }),
+    }) as PublicClient;
+  }
+
+  async getCode(address: Address): Promise<Hex | undefined> {
+    return this.client.getCode({ address });
+  }
+
+  async getStorageAt(address: Address, slot: Hex): Promise<Hex> {
+    const v = await this.client.getStorageAt({ address, slot });
+    return (v ?? "0x0000000000000000000000000000000000000000000000000000000000000000") as Hex;
+  }
+
+  async call(args: { to: Address; data: Hex; from?: Address }): Promise<Hex> {
+    const { data } = await this.client.call({ to: args.to, data: args.data, account: args.from });
+    return data ?? "0x";
+  }
+
+  async getBalance(address: Address): Promise<bigint> {
+    return this.client.getBalance({ address });
+  }
+}

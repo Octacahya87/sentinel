@@ -1,0 +1,36 @@
+{
+  "name": "sentinel",
+  "version": "0.1.0",
+  "description": "Sentinel — a guarded onchain trading agent: every swap is scanned, simulated, and governed before execution, with scan attestations published to ENS.",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "scan": "tsx src/cli.ts scan",
+    "ens:register": "tsx src/cli.ts ens-register",
+    "ens:verify": "tsx src/cli.ts ens-verify",
+    "ens:publish": "tsx src/cli.ts ens-publish",
+    "mirror:simulate": "tsx src/cli.ts mirror-simulate",
+    "uniswap:smoke": "tsx src/cli.ts uniswap-smoke",
+    "deploy:tokens": "tsx scripts/deploy-test-tokens.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "solc": "^0.8.39",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
