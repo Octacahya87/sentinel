@@ -91,8 +91,9 @@ Collected from the first testnet transaction onward. Explorer: https://sepolia.e
 | Mainnet mirror | payload + simulated gas in [`ens/mainnet-mirror-payload.json`](ens/mainnet-mirror-payload.json) |
 | Demo token deployments | [`deployments/test-tokens.json`](deployments/test-tokens.json) |
 | Attestations | [`attestations/index.json`](attestations/index.json) — hashes match ENS `com.sentinel.attestation` |
-| Uniswap quote smoke test | Day-1 result recorded in FEEDBACK.md |
-| Test suite | `npm test` — 16 tests: safe PASS, mintable BLOCK, honeypot BLOCK, proxy BLOCK, renounced-owner WARN, gate provider semantics, attestation hashing |
+| Uniswap quote smoke test | Day 1 PASS: `POST /v1/quote` WETH→USDC Sepolia, `routing: CLASSIC`, requestId `eb1c15920b47ade73faaad17eb93732d` (details in FEEDBACK.md) |
+| Test suite | `npm test` — 17 tests: safe PASS, mintable BLOCK, honeypot BLOCK, proxy BLOCK (EIP-1967 + `implementation()` getter), renounced-owner WARN, gate provider semantics, attestation hashing |
+| Fork validation | Full ENS registration + gate flow rehearsed on a Sepolia fork (anvil) before the real run: register → resolve → EAC attestation publish → hash matches ENS record |
 
 _(Rows fill in as Day-1 transactions land; this table is updated with real hashes, never placeholders presented as facts.)_
 
