@@ -141,7 +141,7 @@ async function loadMainnet() {
     const verdict = await client.getEnsText({ name: NAME, key: "com.sentinel.verdict" });
     $("mainnet").innerHTML = address || verdict
       ? row("mainnet resolves to", esc(address)) + row("mainnet verdict record", esc(verdict))
-      : `<p class="sub">Mainnet mirror not published yet — payload is prepared and simulated in <code>ens/mainnet-mirror-payload.json</code>; it lands with the owner's signature at attestation publish.</p>`;
+      : `<p class="sub">Mainnet mirror skipped by owner decision — Sepolia ENSv2 carries the identity. The prepared, simulated re-registration payload stays in <code>ens/mainnet-mirror-payload.json</code> (v1 octacahya.eth expired 2025-12-25; ENSv2 mainnet re-registration priced at 8.000021 USDC/yr).</p>`;
   } catch (err) {
     $("mainnet").innerHTML = `<p class="sub">Mainnet read failed: ${esc(err.message)}</p>`;
   }
