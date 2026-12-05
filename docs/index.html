@@ -23,12 +23,21 @@
   .pending { background: rgba(216,161,58,.15); color: var(--warn); }
   a { color: var(--accent); }
   pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: var(--muted); margin: 0; }
-  .flow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-family: ui-monospace, monospace; font-size:13px; }
-  .step { border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
-  .arrow { color: var(--muted); }
+  img.diagram { width: 100%; height: auto; display: block; }
+  .decision { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .decision .head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; }
+  .decision .token { font-weight:700; }
+  .decision .time { color:var(--muted); font-size:12px; font-family: ui-monospace, monospace; }
+  .reasons { margin:6px 0 0; padding-left:18px; color:var(--text); font-size:13.5px; }
+  .reasons li { margin:2px 0; }
+  .meta { color:var(--muted); font-size:12px; font-family: ui-monospace, monospace; margin-top:6px; word-break: break-all; }
   table { width:100%; border-collapse: collapse; font-size: 13px; }
-  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); font-family: ui-monospace, monospace; }
-  th { color: var(--muted); font-family: inherit; }
+  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  th { color: var(--muted); }
+  .st-pass { color: var(--ok); font-weight:600; }
+  .st-block { color: var(--bad); font-weight:600; }
+  .st-warn { color: var(--warn); font-weight:600; }
+  .st-unknown { color: var(--muted); font-weight:600; }
 </style>
 </head>
 <body>
@@ -38,15 +47,7 @@
 
   <div class="card">
     <h2>Gate</h2>
-    <div class="flow">
-      <span class="step">trade intent</span><span class="arrow">→</span>
-      <span class="step">Uniswap /quote</span><span class="arrow">→</span>
-      <span class="step">token scan</span><span class="arrow">→</span>
-      <span class="step">simulate</span><span class="arrow">→</span>
-      <span class="step">spend governor</span><span class="arrow">→</span>
-      <span class="step">sign + execute</span><span class="arrow">→</span>
-      <span class="step">ENS attestation</span>
-    </div>
+    <img class="diagram" src="architecture.svg" alt="Sentinel gate flow: trade intent, Uniswap quote, contract scan, simulation, spend governor, sign and execute, ENS attestation. Any gate failure blocks the trade and attests the refusal." />
   </div>
 
   <div class="card">
@@ -57,6 +58,7 @@
   <div class="card">
     <h2>Latest attestation (from ENS text records)</h2>
     <div id="attestation"><p class="sub">Reading records…</p></div>
+    <div id="attestation-detail"></div>
   </div>
 
   <div class="card">
@@ -69,23 +71,66 @@
     <div id="history"><p class="sub">Fetching…</p></div>
   </div>
 
-  <div class="card">
-    <h2>Mainnet mirror</h2>
-    <div id="mainnet"><p class="sub">Checking <code>sentinel.octacahya.eth</code> on Ethereum mainnet…</p></div>
-  </div>
-
   <p class="sub">Source: <a href="https://github.com/Octacahya87/sentinel">github.com/Octacahya87/sentinel</a> · ETHGlobal Agentic Markets entry · Uniswap Foundation + ENS tracks</p>
 </main>
 
 <script type="module">
 import { createPublicClient, http } from "https://esm.sh/viem@2";
-import { sepolia, mainnet } from "https://esm.sh/viem@2/chains";
+import { sepolia } from "https://esm.sh/viem@2/chains";
 
 const NAME = "sentinel.octacahya.eth";
 const KEYS = ["description", "url", "com.sentinel.policy", "com.sentinel.attestation", "com.sentinel.verdict", "com.sentinel.capabilities", "com.sentinel.payment"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "—").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const row = (k, v) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
+
+// Presentation labels for the demo tokens deployed by this repo (addresses
+// from deployments/test-tokens.json + canonical Sepolia/Unichain pairs).
+// Verdicts, reasons, and hashes below are all read live — labels only
+// make the history readable.
+const TOKEN_LABELS = {
+  "0x3d8aa40669c2c43d2b0ae7777e53efd679da08f6": "SAFE (safe demo token)",
+  "0xc353cd1c90c4b0b7f37d33760b2385a8f87ea382": "MINT (mintable demo token)",
+  "0x1f8c738eb83308538574606fe2ceed457ad73093": "HONEY (honeypot demo token)",
+  "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238": "USDC (Sepolia)",
+  "0xfff9976782d46cc05630d1f6ebab18b2324d6b14": "WETH (Sepolia)",
+  "0x31d0220469e10c4e71834a79b1f276d740d3768f": "USDC (Unichain Sepolia)",
+  "0x4200000000000000000000000000000000000006": "WETH (Unichain Sepolia)",
+};
+const tokenLabel = (addr) => TOKEN_LABELS[String(addr).toLowerCase()] ?? `${String(addr).slice(0, 10)}…`;
+const EXPLORERS = { 11155111: "https://sepolia.etherscan.io/tx/", 1301: "https://sepolia.uniscan.xyz/tx/" };
+const txLink = (chainId, hash) => EXPLORERS[chainId] ? `<a href="${EXPLORERS[chainId]}${esc(hash)}">${esc(String(hash).slice(0, 18))}…</a>` : esc(hash);
+
+async function fetchPayload(file) {
+  const res = await fetch(`https://raw.githubusercontent.com/Octacahya87/sentinel/main/attestations/${file}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).payload;
+}
+
+function payloadReasons(payload) {
+  const blocks = (payload.checks ?? []).filter((c) => c.status === "BLOCK").map((c) => c.reason);
+  const warns = (payload.checks ?? []).filter((c) => c.status === "WARN").map((c) => c.reason);
+  return [...blocks, ...warns].slice(0, 3);
+}
+
+async function loadAttestationDetail(hash) {
+  if (!hash) return;
+  try {
+    const payload = await fetchPayload(`${hash}.json`);
+    const checks = (payload.checks ?? []).map((c) =>
+      `<tr><td>${esc(c.id)}</td><td class="st-${esc(String(c.status).toLowerCase())}">${esc(c.status)}</td><td>${esc(c.reason)}</td></tr>`).join("");
+    const exec = payload.execution?.txHash
+      ? row("execution tx", txLink(payload.chainId, payload.execution.txHash)) +
+        row("quoted → received", `${esc(payload.execution.quotedOut)} → ${esc(payload.execution.actualOut)}`)
+      : "";
+    const sim = payload.simulation ? row("simulation", payload.simulation.ok ? "PASS — eth_call + minOut floor verified" : "BLOCK") : "";
+    const gov = payload.governor ? row("governor", payload.governor.allowed ? `PASS — $${esc(payload.governor.usdValue)} within caps` : "BLOCK") : "";
+    $("attestation-detail").innerHTML =
+      `<table><tr><th>check</th><th>status</th><th>reason</th></tr>${checks}</table>` + exec + sim + gov;
+  } catch (err) {
+    $("attestation-detail").innerHTML = `<p class="sub">Attestation payload not fetchable yet (${esc(err.message)}).</p>`;
+  }
+}
 
 async function loadIdentity() {
   const client = createPublicClient({ chain: sepolia, transport: http("https://ethereum-sepolia-rpc.publicnode.com") });
@@ -94,7 +139,7 @@ async function loadIdentity() {
     const records = {};
     for (const key of KEYS) records[key] = await client.getEnsText({ name: NAME, key });
     if (!address && !records.description) {
-      $("identity").innerHTML = `<p><span class="pill pending">NOT REGISTERED YET</span></p><p class="sub">Live read: ${esc(NAME)} does not resolve on Sepolia yet. Registration lands Day 1 of the build; this page will light up without any code change.</p>`;
+      $("identity").innerHTML = `<p><span class="pill pending">NOT REGISTERED YET</span></p><p class="sub">Live read: ${esc(NAME)} does not resolve on Sepolia yet.</p>`;
       $("attestation").innerHTML = `<p class="sub">No attestation published yet.</p>`;
       $("policy").textContent = "—";
       return;
@@ -115,6 +160,7 @@ async function loadIdentity() {
       row("verify", `<a href="https://github.com/Octacahya87/sentinel/tree/main/attestations">recompute the hash from attestations/</a>`);
     try { $("policy").textContent = JSON.stringify(JSON.parse(records["com.sentinel.policy"]), null, 2); }
     catch { $("policy").textContent = records["com.sentinel.policy"] ?? "—"; }
+    loadAttestationDetail(records["com.sentinel.attestation"]);
   } catch (err) {
     $("identity").innerHTML = `<p class="sub">Live ENS read failed: ${esc(err.message)}</p>`;
   }
@@ -126,28 +172,35 @@ async function loadHistory() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const index = await res.json();
     if (!index.length) { $("history").innerHTML = `<p class="sub">No attestations yet.</p>`; return; }
-    $("history").innerHTML = `<table><tr><th>time</th><th>token</th><th>verdict</th><th>gate</th><th>hash</th></tr>` +
-      index.slice(0, 10).map((e) => `<tr><td>${esc(e.timestamp)}</td><td>${esc(e.token)}</td><td>${esc(e.verdict)}</td><td>${esc(e.gateDecision)}</td><td><a href="https://github.com/Octacahya87/sentinel/blob/main/attestations/${esc(e.file)}">${esc(String(e.hash).slice(0, 18))}…</a></td></tr>`).join("") +
-      `</table>`;
+    const cards = [];
+    for (const e of index.slice(0, 8)) {
+      let reasons = e.reasons ?? [];
+      if (!reasons.length) {
+        try { reasons = payloadReasons(await fetchPayload(e.file)); } catch { reasons = []; }
+      }
+      const pill = e.gateDecision === "EXECUTE" ? `<span class="pill pass">EXECUTE</span>` : `<span class="pill block">BLOCK</span>`;
+      const scanPill = e.verdict === "PASS" ? `<span class="pill pass">scan PASS</span>` : `<span class="pill block">scan BLOCK</span>`;
+      const reasonList = reasons.length
+        ? `<ul class="reasons">${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`
+        : `<p class="sub">All checks passed.</p>`;
+      const allowlistNote = e.verdict === "BLOCK" && e.gateDecision === "EXECUTE"
+        ? `<p class="sub">Canonical allowlist asset: the scan above is recorded and attested, but does not block (Circle USDC is an upgradeable proxy by design — see the ENS policy).</p>`
+        : "";
+      const tx = e.txHash ? ` · swap tx ${txLink(e.chainId, e.txHash)}` : "";
+      const stage = e.stage ? ` · decided at ${esc(e.stage)} layer` : "";
+      cards.push(
+        `<div class="decision"><div class="head"><span class="token">${esc(tokenLabel(e.token))}</span>${pill}${scanPill}<span class="time">${esc(e.timestamp)}</span></div>` +
+        reasonList + allowlistNote +
+        `<div class="meta">attestation <a href="https://github.com/Octacahya87/sentinel/blob/main/attestations/${esc(e.file)}">${esc(String(e.hash).slice(0, 18))}…</a>${stage}${tx}</div></div>`,
+      );
+    }
+    $("history").innerHTML = cards.join("");
   } catch (err) {
     $("history").innerHTML = `<p class="sub">Attestation index not published yet (${esc(err.message)}).</p>`;
   }
 }
 
-async function loadMainnet() {
-  const client = createPublicClient({ chain: mainnet, transport: http("https://ethereum-rpc.publicnode.com") });
-  try {
-    const address = await client.getEnsAddress({ name: NAME });
-    const verdict = await client.getEnsText({ name: NAME, key: "com.sentinel.verdict" });
-    $("mainnet").innerHTML = address || verdict
-      ? row("mainnet resolves to", esc(address)) + row("mainnet verdict record", esc(verdict))
-      : `<p class="sub">Mainnet mirror skipped by owner decision — Sepolia ENSv2 carries the identity. The prepared, simulated re-registration payload stays in <code>ens/mainnet-mirror-payload.json</code> (v1 octacahya.eth expired 2025-12-25; ENSv2 mainnet re-registration priced at 8.000021 USDC/yr).</p>`;
-  } catch (err) {
-    $("mainnet").innerHTML = `<p class="sub">Mainnet read failed: ${esc(err.message)}</p>`;
-  }
-}
-
-loadIdentity(); loadHistory(); loadMainnet();
+loadIdentity(); loadHistory();
 </script>
 </body>
 </html>

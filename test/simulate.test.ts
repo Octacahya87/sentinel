@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICY } from "../src/gate/policy.js";
 import { decodeSwapMinOut, simulateSwap } from "../src/gate/simulate.js";
-import { buildSwapCalldata, executionFixtures, fakePermitData, HOLDER, ROUTER } from "./fixtures.js";
+import { buildSplitSwapCalldata, buildSwapCalldata, executionFixtures, fakePermitData, HOLDER, ROUTER, USDC } from "./fixtures.js";
 
 const QUOTED = 47_063_333n;
 const AMOUNT_IN = 1_000_000_000_000_000n;
@@ -130,5 +130,48 @@ describe("simulation gate", () => {
     const r = await sim(executionFixtures(), { chainId: 1301 });
     expect(r.ok).toBe(false);
     expect(r.reasons.join(" ")).toContain("chain mismatch");
+  });
+
+  it("reads the aggregate floor from SWEEP on split routes (legs carry minOut 0)", async () => {
+    const sweepMin = (QUOTED * 995n) / 1000n;
+    const data = buildSplitSwapCalldata({
+      legs: [{ amountIn: 200_000_000_000_000n }, { amountIn: 800_000_000_000_000n }],
+      sweepMinOut: sweepMin,
+    });
+    const decoded = decodeSwapMinOut(data, { tokenOut: USDC, swapper: HOLDER });
+    expect(decoded.minOut).toBe(sweepMin);
+    expect(decoded.floorSource).toBe("sweep");
+    const r = await sim(executionFixtures(), {
+      tokenOut: USDC,
+      swapTx: { to: ROUTER, data, value: "0" },
+    });
+    expect(r.ok).toBe(true);
+    expect(r.reasons.join(" ")).toContain("SWEEP amountMin");
+  });
+
+  it("blocks a split route whose SWEEP floor is below the policy floor", async () => {
+    const data = buildSplitSwapCalldata({
+      legs: [{ amountIn: 1_000_000_000_000_000n }],
+      sweepMinOut: 1n,
+    });
+    const r = await sim(executionFixtures(), {
+      tokenOut: USDC,
+      swapTx: { to: ROUTER, data, value: "0" },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reasons.join(" ")).toContain("below policy floor");
+  });
+
+  it("blocks a split route with SWEEP amountMin 0 (no aggregate floor)", async () => {
+    const data = buildSplitSwapCalldata({
+      legs: [{ amountIn: 1_000_000_000_000_000n }],
+      sweepMinOut: 0n,
+    });
+    const r = await sim(executionFixtures(), {
+      tokenOut: USDC,
+      swapTx: { to: ROUTER, data, value: "0" },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reasons.join(" ")).toContain("no slippage floor");
   });
 });

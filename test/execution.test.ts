@@ -153,6 +153,21 @@ describe("guarded execution (end-to-end, fake chain)", () => {
     expect(s.wallet.swapSends()).toBe(0);
   });
 
+  it("retries lagging balance reads at the receipt block instead of recording a false zero delta", async () => {
+    const { reader, wallet, uniswap, governor, dir } = setup();
+    reader.balanceLag = { reads: 2, stale: 0n };
+    const outcome = await executeTrade(passIntent(), {
+      reader,
+      wallet,
+      uniswap,
+      governor,
+      policy: DEFAULT_POLICY,
+      attestationDir: dir,
+    });
+    expect(outcome.decision.decision).toBe("EXECUTE");
+    expect(outcome.decision.execution?.actualOut).toBe("47000000");
+  });
+
   it("records a reverted swap honestly: EXECUTE decision, reverted execution, no spend", async () => {
     const s = setup();
     s.wallet.swapRevertsOnChain = true;
@@ -167,6 +182,19 @@ describe("guarded execution (end-to-end, fake chain)", () => {
     expect(outcome.decision.execution?.status).toBe("reverted");
     expect(outcome.txHash).toBeDefined();
     expect(s.governor.spentTodayUsd()).toBe(0);
+  });
+
+  it("requests quote tolerance 1bp tighter than the policy floor (per-leg rounding headroom)", async () => {
+    const { reader, wallet, uniswap, governor, dir } = setup();
+    await executeTrade(passIntent(), {
+      reader,
+      wallet,
+      uniswap,
+      governor,
+      policy: DEFAULT_POLICY,
+      attestationDir: dir,
+    });
+    expect(uniswap.lastQuoteRequest?.slippageTolerance).toBe(0.49);
   });
 
   it("values stablecoin-quoted trades in USD and refuses to guess others", async () => {

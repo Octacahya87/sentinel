@@ -1,0 +1,46 @@
+{
+  "chain": "Unichain Sepolia",
+  "chainId": 1301,
+  "agent": "0x4DCe24FD8ddb9D312B98e8a63A944976d61D9fA0",
+  "amountInWei": "500000000000000",
+  "policyHash": "0x6ed1e178ebb754121031b199d0f85e643477d316886a47efe0237e60879b49b1",
+  "startedAt": "2026-12-05T01:18:27.007Z",
+  "runs": [
+    {
+      "label": "PASS demo — guarded execution (WETH -> USDC) on Unichain Sepolia",
+      "decision": "EXECUTE",
+      "stage": "execution",
+      "reasons": [
+        "tokenOut on policy allowlist (scan recorded, not blocking)",
+        "internal scanner PASS",
+        "approval: existing Permit2 allowance covers amountIn",
+        "permit: API default amount 1461501637330902918203684832716283019655932542975 re-scoped to exact trade amountIn 500000000000000",
+        "permit: expiration + sigDeadline set to +1800s, nonce 1 (live Permit2 nonce)",
+        "permit: spender verified as Universal Router 0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+        "simulation: swap target is Universal Router 0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+        "simulation: amountOutMinimum 14898397 >= policy floor 14896900 (quoted 14971759, floor from swap command)",
+        "simulation: embedded Permit2 amount 500000000000000 scoped to trade amountIn",
+        "simulation: eth_call of the exact swap transaction succeeded",
+        "simulation: gas estimate 221369",
+        "governor: $14.971759 within per-trade cap $100",
+        "governor: daily spend $77.012945 + $14.971759 of $500 cap",
+        "governor: tokenOut on canonical allowlist",
+        "execution: swap confirmed in block 69581088; received 14971759 tokenOut base units (quoted 14971759)"
+      ],
+      "attestationHash": "0x1808985b016173e4acd1246b0e8515a0303407a36043a4f07789786faf361ab2",
+      "attestationFile": "0x1808985b016173e4acd1246b0e8515a0303407a36043a4f07789786faf361ab2.json",
+      "txHash": "0x35c4cfddf096bff533045b93d88fc8a2d6212864363b665c1f53606a707fa655",
+      "setupTxs": [],
+      "quotedOut": "14971759",
+      "actualOut": "14971759",
+      "usdValue": 14.971759,
+      "quoteRequestId": "86f8a3977259eccc56aa6f084f155153",
+      "routeString": "[v3] 20.00% = [0.3%] 0x8F463126bBEA80A10DF9Bf6FF5455B6B0292B34e, [v3] 80.00% = [0.01%] 0xE87b0A6C6611119deCF5C4e9203E1c46F561BdAE",
+      "ensAttestationTx": "0x1ded32b4448d1b3a132393def71bd4f78c8abb1eb547c77b88b5c0f349aa8dab",
+      "ensVerdictTx": "0x5df6e332af708ce115d95103c0d3d33632fd62e0e9cd5898d1206fe212e3b36f"
+    }
+  ],
+  "finishedAt": "2026-12-05T01:19:01.021Z",
+  "agentBalanceAfterEth": "0.006498928742003533",
+  "governorSpentTodayUsd": 91.984704
+}

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" role="img" aria-label="Sentinel gate flow: trade intent, Uniswap quote, contract scan, simulation, spend governor, sign and execute, ENS attestation. Any gate failure blocks the trade and attests the refusal.">
+  <rect x="2" y="2" width="976" height="326" rx="14" fill="#0b0f14" stroke="#22303f"/>
+  <text x="28" y="40" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700" fill="#e6edf3">Sentinel gate — nothing is signed until every layer passes</text>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8fa3b8"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/>
+    </marker>
+  </defs>
+
+  <!-- main flow boxes -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="28" y="70" width="104" height="64" rx="9" fill="#121a23" stroke="#22303f"/>
+    <text x="80" y="98" text-anchor="middle" font-size="13" font-weight="600" fill="#e6edf3">Trade intent</text>
+    <text x="80" y="116" text-anchor="middle" font-size="10" fill="#8fa3b8">agent proposes</text>
+
+    <rect x="156" y="70" width="104" height="64" rx="9" fill="#121a23" stroke="#22303f"/>
+    <text x="208" y="98" text-anchor="middle" font-size="13" font-weight="600" fill="#e6edf3">Uniswap /quote</text>
+    <text x="208" y="116" text-anchor="middle" font-size="10" fill="#8fa3b8">Trading API</text>
+
+    <rect x="284" y="70" width="120" height="64" rx="9" fill="#121a23" stroke="#58a6ff"/>
+    <text x="344" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">1 · Contract scan</text>
+    <text x="344" y="110" text-anchor="middle" font-size="10" fill="#8fa3b8">mint · blacklist · proxy</text>
+    <text x="344" y="123" text-anchor="middle" font-size="10" fill="#8fa3b8">liquidity · honeypot sim</text>
+
+    <rect x="428" y="70" width="120" height="64" rx="9" fill="#121a23" stroke="#58a6ff"/>
+    <text x="488" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">2 · Simulation</text>
+    <text x="488" y="110" text-anchor="middle" font-size="10" fill="#8fa3b8">eth_call · gas estimate</text>
+    <text x="488" y="123" text-anchor="middle" font-size="10" fill="#8fa3b8">minOut floor · router</text>
+
+    <rect x="572" y="70" width="120" height="64" rx="9" fill="#121a23" stroke="#58a6ff"/>
+    <text x="632" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">3 · Spend governor</text>
+    <text x="632" y="110" text-anchor="middle" font-size="10" fill="#8fa3b8">per-trade + daily caps</text>
+    <text x="632" y="123" text-anchor="middle" font-size="10" fill="#8fa3b8">allowlist · kill switch</text>
+
+    <rect x="716" y="70" width="104" height="64" rx="9" fill="#121a23" stroke="#3fb68b"/>
+    <text x="768" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#3fb68b">Sign + execute</text>
+    <text x="768" y="110" text-anchor="middle" font-size="10" fill="#8fa3b8">Permit2 exact-scope</text>
+    <text x="768" y="123" text-anchor="middle" font-size="10" fill="#8fa3b8">receipt verified</text>
+
+    <rect x="844" y="70" width="108" height="64" rx="9" fill="#121a23" stroke="#58a6ff"/>
+    <text x="898" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">ENS attestation</text>
+    <text x="898" y="110" text-anchor="middle" font-size="10" fill="#8fa3b8">policy + verdict hash</text>
+    <text x="898" y="123" text-anchor="middle" font-size="10" fill="#8fa3b8">sentinel.octacahya.eth</text>
+
+    <!-- arrows -->
+    <line x1="132" y1="102" x2="152" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <line x1="260" y1="102" x2="280" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <line x1="404" y1="102" x2="424" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <line x1="548" y1="102" x2="568" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <line x1="692" y1="102" x2="712" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+    <line x1="820" y1="102" x2="840" y2="102" stroke="#8fa3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+
+    <!-- block exits -->
+    <line x1="344" y1="134" x2="344" y2="196" stroke="#e5534b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrR)"/>
+    <line x1="488" y1="134" x2="488" y2="196" stroke="#e5534b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrR)"/>
+    <line x1="632" y1="134" x2="632" y2="196" stroke="#e5534b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrR)"/>
+    <text x="344" y="162" text-anchor="middle" font-size="10" fill="#e5534b">BLOCK</text>
+    <text x="488" y="162" text-anchor="middle" font-size="10" fill="#e5534b">BLOCK</text>
+    <text x="632" y="162" text-anchor="middle" font-size="10" fill="#e5534b">BLOCK</text>
+
+    <rect x="284" y="202" width="408" height="58" rx="9" fill="#1d1215" stroke="#e5534b"/>
+    <text x="488" y="228" text-anchor="middle" font-size="13" font-weight="700" fill="#e5534b">Refuse — nothing signed, nothing broadcast</text>
+    <text x="488" y="247" text-anchor="middle" font-size="10.5" fill="#8fa3b8">structured reasons hashed into the ENS attestation trail</text>
+
+    <text x="28" y="300" font-size="11.5" fill="#8fa3b8">PASS at every layer → the swap executes and its tx hash joins the same attestation. The refusal is the feature: every BLOCK is public, reasoned, and verifiable.</text>
+  </g>
+</svg>

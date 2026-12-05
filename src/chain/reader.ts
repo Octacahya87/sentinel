@@ -9,8 +9,12 @@ export interface ChainReader {
   chainId: number;
   getCode(address: Address): Promise<Hex | undefined>;
   getStorageAt(address: Address, slot: Hex): Promise<Hex>;
-  /** eth_call; resolves with return data, rejects on revert. */
-  call(args: { to: Address; data: Hex; from?: Address; value?: bigint }): Promise<Hex>;
+  /**
+   * eth_call; resolves with return data, rejects on revert.
+   * blockNumber reads state at that block — used after a receipt so a
+   * lagging RPC backend cannot report pre-trade state.
+   */
+  call(args: { to: Address; data: Hex; from?: Address; value?: bigint; blockNumber?: bigint }): Promise<Hex>;
   /** eth_estimateGas; rejects when the call would revert. */
   estimateGas(args: { to: Address; data: Hex; from?: Address; value?: bigint }): Promise<bigint>;
   getBalance(address: Address): Promise<bigint>;
@@ -43,12 +47,13 @@ export class ViemChainReader implements ChainReader {
     return (v ?? "0x0000000000000000000000000000000000000000000000000000000000000000") as Hex;
   }
 
-  async call(args: { to: Address; data: Hex; from?: Address; value?: bigint }): Promise<Hex> {
+  async call(args: { to: Address; data: Hex; from?: Address; value?: bigint; blockNumber?: bigint }): Promise<Hex> {
     const { data } = await this.client.call({
       to: args.to,
       data: args.data,
       account: args.from,
       value: args.value,
+      blockNumber: args.blockNumber,
     });
     return data ?? "0x";
   }

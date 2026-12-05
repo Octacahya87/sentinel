@@ -99,8 +99,15 @@ export class FakeChainReader implements ChainReader {
     return `0x${"0".repeat(64)}` as Hex;
   }
 
-  async call(args: { to: Address; data: Hex; from?: Address; value?: bigint }): Promise<Hex> {
+  /** Simulate a lagging RPC backend: block-tagged balanceOf reads return a stale value N times. */
+  balanceLag: { reads: number; stale: bigint } | undefined;
+
+  async call(args: { to: Address; data: Hex; from?: Address; value?: bigint; blockNumber?: bigint }): Promise<Hex> {
     const selector = args.data.slice(0, 10).toLowerCase();
+    if (args.blockNumber !== undefined && this.balanceLag && this.balanceLag.reads > 0 && selector === selectorOf("balanceOf(address)")) {
+      this.balanceLag.reads -= 1;
+      return word(this.balanceLag.stale);
+    }
     // Universal Router simulation surface
     if (args.to.toLowerCase() === ROUTER.toLowerCase()) {
       if (this.swapReverts) throw new Error("execution reverted: TooLittleReceived");
@@ -326,6 +333,83 @@ export function buildSwapCalldata(args: {
         { type: "bool" },
       ],
       [args.swapper, args.amountIn, args.minOut, path, true],
+    ),
+  );
+  return encodeFunctionData({ abi: UR_ABI, functionName: "execute", args: [commands as Hex, inputs] });
+}
+
+/**
+ * Split-route calldata as observed live on Unichain Sepolia: several
+ * V3_SWAP_EXACT_IN legs with amountOutMinimum = 0 paying MSG_SENDER,
+ * then a SWEEP enforcing the aggregate floor for tokenOut.
+ */
+export function buildSplitSwapCalldata(args: {
+  legs: Array<{ amountIn: bigint }>;
+  sweepMinOut: bigint;
+  permit?: PermitData;
+}): Hex {
+  const inputs: Hex[] = [];
+  let commands = "0x";
+  if (args.permit) {
+    commands += "0a";
+    inputs.push(
+      encodeAbiParameters(
+        [
+          {
+            type: "tuple",
+            components: [
+              {
+                type: "tuple",
+                components: [
+                  { type: "address" },
+                  { type: "uint160" },
+                  { type: "uint48" },
+                  { type: "uint48" },
+                ],
+              },
+              { type: "address" },
+              { type: "uint256" },
+            ],
+          },
+          { type: "bytes" },
+        ],
+        [
+          [
+            [
+              args.permit.values.details.token,
+              BigInt(args.permit.values.details.amount),
+              Number(args.permit.values.details.expiration),
+              Number(args.permit.values.details.nonce),
+            ],
+            args.permit.values.spender,
+            BigInt(args.permit.values.sigDeadline),
+          ],
+          "0x1234",
+        ],
+      ),
+    );
+  }
+  const path = `0x${WETH.slice(2)}0001f4${USDC.slice(2)}` as Hex;
+  for (const leg of args.legs) {
+    commands += "00";
+    inputs.push(
+      encodeAbiParameters(
+        [
+          { type: "address" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "bytes" },
+          { type: "bool" },
+        ],
+        ["0x0000000000000000000000000000000000000002", leg.amountIn, 0n, path, true],
+      ),
+    );
+  }
+  commands += "04";
+  inputs.push(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "address" }, { type: "uint256" }],
+      [USDC, "0x0000000000000000000000000000000000000002", args.sweepMinOut],
     ),
   );
   return encodeFunctionData({ abi: UR_ABI, functionName: "execute", args: [commands as Hex, inputs] });

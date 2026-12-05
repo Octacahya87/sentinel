@@ -1,0 +1,72 @@
+{
+  "hash": "0xaaaf79c8646c845b22b1618030fe788d084a1e32d279b9af03ef19b4d16ee3d9",
+  "payload": {
+    "version": "sentinel-attestation/2",
+    "token": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+    "chainId": 1301,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0x6ed1e178ebb754121031b199d0f85e643477d316886a47efe0237e60879b49b1",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "BLOCK",
+        "reason": "Upgradeable proxy (implementation() getter): token logic can be replaced after purchase"
+      },
+      {
+        "id": "owner-powers",
+        "status": "PASS",
+        "reason": "No dangerous owner powers detected"
+      },
+      {
+        "id": "source",
+        "status": "WARN",
+        "reason": "No verified source on Sourcify; bytecode analysis only"
+      },
+      {
+        "id": "liquidity",
+        "status": "UNKNOWN",
+        "reason": "No liquidity pair supplied for this scan"
+      },
+      {
+        "id": "honeypot",
+        "status": "UNKNOWN",
+        "reason": "No funded pair/holder available for transfer simulation"
+      }
+    ],
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "DENIED"
+      }
+    ],
+    "timestamp": "2026-12-05T01:03:34.692Z",
+    "gateReasons": [
+      "tokenOut on policy allowlist (scan recorded, not blocking)",
+      "internal scanner PASS",
+      "approval: API returned an approval transaction (unlimited amount observed live); Sentinel sends an exact-amount approval instead",
+      "approval: Permit2 approved for exact amountIn 1000000000000000",
+      "permit: API default amount 1461501637330902918203684832716283019655932542975 re-scoped to exact trade amountIn 1000000000000000",
+      "permit: expiration + sigDeadline set to +1800s, nonce 0 (live Permit2 nonce)",
+      "permit: spender verified as Universal Router 0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+      "simulation: swap target is Universal Router 0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+      "simulation: amountOutMinimum is 0 — swap has no slippage floor (sandwich bait)"
+    ],
+    "stage": "simulation",
+    "simulation": {
+      "ok": false,
+      "reasons": [
+        "simulation: swap target is Universal Router 0xDf38F24fE153761634Be942F9d859f3DBA857E95",
+        "simulation: amountOutMinimum is 0 — swap has no slippage floor (sandwich bait)"
+      ],
+      "quotedOut": "29966902",
+      "minOut": "0"
+    }
+  }
+}

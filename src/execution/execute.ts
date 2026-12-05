@@ -85,13 +85,45 @@ const CHAIN_WETH: Record<number, Address> = {
   1301: UNICHAIN_SEPOLIA_DEMO.weth,
 };
 
-async function readUint(reader: ChainReader, to: Address, data: Hex): Promise<bigint> {
-  const out = await reader.call({ to, data });
+async function readUint(reader: ChainReader, to: Address, data: Hex, blockNumber?: bigint): Promise<bigint> {
+  const out = await reader.call({ to, data, blockNumber });
   return out.length >= 66 ? BigInt(out.slice(0, 66)) : 0n;
 }
 
 export function tokenBalance(reader: ChainReader, token: Address, who: Address): Promise<bigint> {
   return readUint(reader, token, encodeFunctionData({ abi: ERC20_ABI, functionName: "balanceOf", args: [who] }));
+}
+
+/**
+ * Read the post-trade balance at the receipt block, retrying while the
+ * RPC backend catches up. A load-balanced public RPC can serve the
+ * receipt from one node and a stale balance from another (observed live
+ * on Unichain Sepolia: receipt success, balance read lagged and reported
+ * a zero delta for a swap that had delivered in full).
+ */
+async function tokenBalanceAtBlock(
+  reader: ChainReader,
+  token: Address,
+  who: Address,
+  blockNumber: bigint,
+  before: bigint,
+): Promise<bigint> {
+  let last = before;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      last = await readUint(
+        reader,
+        token,
+        encodeFunctionData({ abi: ERC20_ABI, functionName: "balanceOf", args: [who] }),
+        blockNumber,
+      );
+      if (last !== before) return last;
+    } catch {
+      // Block not yet visible on this backend; retry.
+    }
+    if (attempt < 7) await new Promise((r) => setTimeout(r, 1500));
+  }
+  return last;
 }
 
 /**
@@ -152,7 +184,12 @@ export async function executeTrade(intent: TradeIntent, deps: ExecuteDeps): Prom
         amount: intent.amountIn.toString(),
         type: "EXACT_INPUT",
         swapper: intent.swapper,
-        slippageTolerance: policy.maxSlippageBps / 100,
+        // Request 1bp tighter than the policy floor: the API rounds each
+        // split-route leg's minimum down separately, so its aggregate
+        // minimum can land a few base units below the exact floor at the
+        // same nominal tolerance (observed live on Unichain Sepolia).
+        // The simulation gate still enforces the full policy floor.
+        slippageTolerance: Math.max(policy.maxSlippageBps - 1, 1) / 100,
       });
     } catch (err) {
       quoteError =
@@ -281,6 +318,7 @@ export async function executeTrade(intent: TradeIntent, deps: ExecuteDeps): Prom
       chainId: intent.chainId,
       swapTx: swap,
       swapper: intent.swapper,
+      tokenOut: intent.tokenOut,
       quotedOut: out,
       amountIn: intent.amountIn,
       policy,
@@ -323,7 +361,13 @@ export async function executeTrade(intent: TradeIntent, deps: ExecuteDeps): Prom
     };
     return finish(decision, { ...quoteMeta, txHash });
   }
-  const balanceOutAfter = await tokenBalance(reader, intent.tokenOut, intent.swapper);
+  const balanceOutAfter = await tokenBalanceAtBlock(
+    reader,
+    intent.tokenOut,
+    intent.swapper,
+    receipt.blockNumber,
+    balanceOutBefore,
+  );
   const actualOut = balanceOutAfter - balanceOutBefore;
   governor.recordSpend({ tokenOut: intent.tokenOut, usdValue: governorResult.usdValue, txHash });
   const decision: GateDecision = {

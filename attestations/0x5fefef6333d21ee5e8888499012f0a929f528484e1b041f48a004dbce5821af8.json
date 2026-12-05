@@ -1,0 +1,99 @@
+{
+  "hash": "0x5fefef6333d21ee5e8888499012f0a929f528484e1b041f48a004dbce5821af8",
+  "payload": {
+    "version": "sentinel-attestation/2",
+    "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "chainId": 11155111,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0xeea46d071857008e65f024447eb186daf6e9931ea482706a5f71e6a3cecc77e4",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "BLOCK",
+        "reason": "Upgradeable proxy (implementation() getter): token logic can be replaced after purchase"
+      },
+      {
+        "id": "owner-powers",
+        "status": "PASS",
+        "reason": "No dangerous owner powers detected"
+      },
+      {
+        "id": "source",
+        "status": "PASS",
+        "reason": "Source fully verified on Sourcify"
+      },
+      {
+        "id": "liquidity",
+        "status": "UNKNOWN",
+        "reason": "No liquidity pair supplied for this scan"
+      },
+      {
+        "id": "honeypot",
+        "status": "UNKNOWN",
+        "reason": "No funded pair/holder available for transfer simulation"
+      }
+    ],
+    "verdict": "BLOCK",
+    "gateDecision": "EXECUTE",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "DENIED"
+      }
+    ],
+    "timestamp": "2026-12-05T00:57:14.403Z",
+    "gateReasons": [
+      "tokenOut on policy allowlist (scan recorded, not blocking)",
+      "internal scanner PASS",
+      "approval: API returned an approval transaction (unlimited amount observed live); Sentinel sends an exact-amount approval instead",
+      "approval: Permit2 approved for exact amountIn 1000000000000000",
+      "permit: API default amount 1461501637330902918203684832716283019655932542975 re-scoped to exact trade amountIn 1000000000000000",
+      "permit: expiration + sigDeadline set to +1800s, nonce 0 (live Permit2 nonce)",
+      "permit: spender verified as Universal Router 0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+      "simulation: swap target is Universal Router 0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+      "simulation: amountOutMinimum 46810812 >= policy floor 46810812 (quoted 47046043)",
+      "simulation: embedded Permit2 amount 1000000000000000 scoped to trade amountIn",
+      "simulation: eth_call of the exact swap transaction succeeded",
+      "simulation: gas estimate 396897",
+      "governor: $47.046043 within per-trade cap $100",
+      "governor: daily spend $0 + $47.046043 of $500 cap",
+      "governor: tokenOut on canonical allowlist",
+      "execution: swap confirmed in block 12272854; received 47046043 tokenOut base units (quoted 47046043)"
+    ],
+    "stage": "execution",
+    "simulation": {
+      "ok": true,
+      "reasons": [
+        "simulation: swap target is Universal Router 0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+        "simulation: amountOutMinimum 46810812 >= policy floor 46810812 (quoted 47046043)",
+        "simulation: embedded Permit2 amount 1000000000000000 scoped to trade amountIn",
+        "simulation: eth_call of the exact swap transaction succeeded",
+        "simulation: gas estimate 396897"
+      ],
+      "quotedOut": "47046043",
+      "minOut": "46810812"
+    },
+    "governor": {
+      "allowed": true,
+      "reasons": [
+        "governor: $47.046043 within per-trade cap $100",
+        "governor: daily spend $0 + $47.046043 of $500 cap",
+        "governor: tokenOut on canonical allowlist"
+      ],
+      "usdValue": 47.046043,
+      "spentTodayUsd": 0
+    },
+    "execution": {
+      "txHash": "0xaadd89bfec32feafb0d00079e64e9f8931bf3b79fe3d4054fb891afb1e89598c",
+      "status": "success",
+      "quotedOut": "47046043",
+      "actualOut": "47046043",
+      "blockNumber": "12272854"
+    }
+  }
+}

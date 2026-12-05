@@ -1,0 +1,59 @@
+{
+  "hash": "0x84b296dc24c840bd8dffe8318c3d27462d2fb8f4a661d098e3f8ce1140135dc9",
+  "payload": {
+    "version": "sentinel-attestation/2",
+    "token": "0x1f8c738eb83308538574606fe2ceed457ad73093",
+    "chainId": 11155111,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0xeea46d071857008e65f024447eb186daf6e9931ea482706a5f71e6a3cecc77e4",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "PASS",
+        "reason": "No proxy pattern detected"
+      },
+      {
+        "id": "owner-powers",
+        "status": "BLOCK",
+        "reason": "Live owner holds critical powers: blacklist"
+      },
+      {
+        "id": "source",
+        "status": "WARN",
+        "reason": "No verified source on Sourcify; bytecode analysis only"
+      },
+      {
+        "id": "liquidity",
+        "status": "WARN",
+        "reason": "Supplied pair does not contain this token; liquidity evidence ignored"
+      },
+      {
+        "id": "honeypot",
+        "status": "BLOCK",
+        "reason": "Transfer simulation reverted: holder->pair (sell), holder->pair (sell, full balance) — sell/transfer path blocked"
+      }
+    ],
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "DENIED"
+      }
+    ],
+    "timestamp": "2026-12-05T00:55:48.977Z",
+    "gateReasons": [
+      "internal: [owner-powers] Live owner holds critical powers: blacklist",
+      "internal: [source] No verified source on Sourcify; bytecode analysis only",
+      "internal: [liquidity] Supplied pair does not contain this token; liquidity evidence ignored",
+      "internal: [honeypot] Transfer simulation reverted: holder->pair (sell), holder->pair (sell, full balance) — sell/transfer path blocked",
+      "uniswap: quote also unavailable (Uniswap API 404: {\"errorCode\":\"NoRouteFoundError\",\"detail\":\"No route with sufficient liquidity was found for this pair.\",\"requestId\":\"1cb0ba8fdfc533321a50ee33f488f797\"})"
+    ],
+    "stage": "scan"
+  }
+}

@@ -38,16 +38,20 @@ export interface RiskPolicy {
 }
 
 export const DEFAULT_POLICY: RiskPolicy = {
-  version: "sentinel-policy/2",
+  version: "sentinel-policy/3",
   blockOn: ["contract", "proxy", "owner-powers", "honeypot"],
   strictWarnings: false,
   maxSlippageBps: 50,
   perTradeCapUsd: 100,
   dailyCapUsd: 500,
-  // Sepolia canonical demo pair: WETH + Circle USDC (upgradeable proxy by design).
+  // Canonical demo assets per chain: WETH + Circle USDC (upgradeable proxy
+  // by design). v3 adds the Unichain Sepolia pair after the gate correctly
+  // BLOCKED an Unichain USDC trade whose token was not yet allowlisted.
   allowlist: [
-    "0xfff9976782d46cc05630d1f6ebab18b2324d6b14",
-    "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "0xfff9976782d46cc05630d1f6ebab18b2324d6b14", // WETH, Ethereum Sepolia
+    "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", // USDC, Ethereum Sepolia
+    "0x4200000000000000000000000000000000000006", // WETH9, Unichain Sepolia
+    "0x31d0220469e10c4E71834a79b1f276d740d3768F", // USDC, Unichain Sepolia
   ],
   allowlistOnly: false,
   killSwitch: false,

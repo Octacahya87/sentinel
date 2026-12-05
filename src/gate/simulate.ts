@@ -65,11 +65,17 @@ const CMD = {
   V3_SWAP_EXACT_IN: 0x00,
   V3_SWAP_EXACT_OUT: 0x01,
   PERMIT2_TRANSFER_FROM: 0x02,
+  SWEEP: 0x04,
   V2_SWAP_EXACT_IN: 0x08,
   V2_SWAP_EXACT_OUT: 0x09,
   PERMIT2_PERMIT: 0x0a,
   V4_SWAP: 0x10,
 } as const;
+
+// Universal Router recipient sentinels: 0x…01 = the router itself
+// (intermediate hop), 0x…02 = the original sender (final output).
+const ADDRESS_THIS = "0x0000000000000000000000000000000000000001";
+const MSG_SENDER = "0x0000000000000000000000000000000000000002";
 
 export interface DecodedSwap {
   /** Minimum output the calldata guarantees (exact-in: amountOutMinimum; exact-out: amountOut). */
@@ -77,10 +83,18 @@ export interface DecodedSwap {
   command: number;
   /** Permit2 amount embedded in calldata, when a PERMIT2_PERMIT command is present. */
   permitAmount?: bigint;
+  /** How the floor was found: per-swap minimums summed, or the SWEEP amountMin of a split route. */
+  floorSource: "swap" | "sweep";
 }
 
-function decodeV3ExactIn(params: Hex): bigint {
-  const [, , amountOutMinimum] = decodeAbiParameters(
+interface SwapLeg {
+  recipient: string;
+  minOut: bigint;
+  command: number;
+}
+
+function decodeV3ExactIn(params: Hex): SwapLeg {
+  const [recipient, , amountOutMinimum] = decodeAbiParameters(
     [
       { type: "address" },
       { type: "uint256" },
@@ -90,11 +104,11 @@ function decodeV3ExactIn(params: Hex): bigint {
     ],
     params,
   );
-  return amountOutMinimum;
+  return { recipient: recipient.toLowerCase(), minOut: amountOutMinimum, command: CMD.V3_SWAP_EXACT_IN };
 }
 
-function decodeV3ExactOut(params: Hex): bigint {
-  const [, amountOut] = decodeAbiParameters(
+function decodeV3ExactOut(params: Hex): SwapLeg {
+  const [recipient, amountOut] = decodeAbiParameters(
     [
       { type: "address" },
       { type: "uint256" },
@@ -104,11 +118,11 @@ function decodeV3ExactOut(params: Hex): bigint {
     ],
     params,
   );
-  return amountOut;
+  return { recipient: recipient.toLowerCase(), minOut: amountOut, command: CMD.V3_SWAP_EXACT_OUT };
 }
 
-function decodeV2ExactIn(params: Hex): bigint {
-  const [, , amountOutMinimum] = decodeAbiParameters(
+function decodeV2ExactIn(params: Hex): SwapLeg {
+  const [recipient, , amountOutMinimum] = decodeAbiParameters(
     [
       { type: "address" },
       { type: "uint256" },
@@ -118,11 +132,11 @@ function decodeV2ExactIn(params: Hex): bigint {
     ],
     params,
   );
-  return amountOutMinimum;
+  return { recipient: recipient.toLowerCase(), minOut: amountOutMinimum, command: CMD.V2_SWAP_EXACT_IN };
 }
 
-function decodeV2ExactOut(params: Hex): bigint {
-  const [, amountOut] = decodeAbiParameters(
+function decodeV2ExactOut(params: Hex): SwapLeg {
+  const [recipient, amountOut] = decodeAbiParameters(
     [
       { type: "address" },
       { type: "uint256" },
@@ -132,7 +146,15 @@ function decodeV2ExactOut(params: Hex): bigint {
     ],
     params,
   );
-  return amountOut;
+  return { recipient: recipient.toLowerCase(), minOut: amountOut, command: CMD.V2_SWAP_EXACT_OUT };
+}
+
+function decodeSweep(params: Hex): { token: string; amountMin: bigint } {
+  const [token, , amountMin] = decodeAbiParameters(
+    [{ type: "address" }, { type: "address" }, { type: "uint256" }],
+    params,
+  );
+  return { token: token.toLowerCase(), amountMin };
 }
 
 function decodeV4Swap(params: Hex): bigint {
@@ -225,42 +247,80 @@ function decodePermitAmount(params: Hex): bigint {
  * Decode the guaranteed minimum output (and any embedded Permit2 amount)
  * from Universal Router execute calldata. Throws with a precise message
  * when the calldata is not a decodable UR swap — callers fail closed.
+ *
+ * Two floor shapes exist in real API calldata (both observed live):
+ *  - single route: the swap command carries amountOutMinimum directly;
+ *  - split route (e.g. Unichain Sepolia, 3 pools): each leg swaps with
+ *    amountOutMinimum = 0 into the router, and a trailing SWEEP command
+ *    enforces the aggregate floor via its amountMin for tokenOut.
+ * The effective floor is therefore: the tokenOut SWEEP amountMin when a
+ * sweep for tokenOut is present, otherwise the sum of final-output swap
+ * minimums (legs paying MSG_SENDER or the swapper; router-held
+ * intermediate legs are excluded).
  */
-export function decodeSwapMinOut(data: Hex): DecodedSwap {
+export function decodeSwapMinOut(data: Hex, opts: { tokenOut?: Address; swapper?: Address } = {}): DecodedSwap {
   const { args } = decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data });
   const commands = args[0] as Hex;
   const inputs = args[1] as Hex[];
   const commandBytes = commands.slice(2);
   let permitAmount: bigint | undefined;
-  // First pass: find any embedded Permit2 permit wherever it sits.
-  for (let i = 0; i < inputs.length; i++) {
-    const command = parseInt(commandBytes.slice(i * 2, i * 2 + 2), 16) & 0x7f;
-    if (command === CMD.PERMIT2_PERMIT) permitAmount = decodePermitAmount(inputs[i]);
-  }
+  const legs: SwapLeg[] = [];
+  const sweeps: Array<{ token: string; amountMin: bigint }> = [];
+  let firstSwapCommand: number | undefined;
+
   for (let i = 0; i < inputs.length; i++) {
     const command = parseInt(commandBytes.slice(i * 2, i * 2 + 2), 16) & 0x7f;
     switch (command) {
+      case CMD.PERMIT2_PERMIT:
+        permitAmount = decodePermitAmount(inputs[i]);
+        break;
+      case CMD.SWEEP:
+        sweeps.push(decodeSweep(inputs[i]));
+        break;
       case CMD.V3_SWAP_EXACT_IN:
-        return { minOut: decodeV3ExactIn(inputs[i]), command, permitAmount };
+        legs.push(decodeV3ExactIn(inputs[i]));
+        firstSwapCommand ??= command;
+        break;
       case CMD.V3_SWAP_EXACT_OUT:
-        return { minOut: decodeV3ExactOut(inputs[i]), command, permitAmount };
+        legs.push(decodeV3ExactOut(inputs[i]));
+        firstSwapCommand ??= command;
+        break;
       case CMD.V2_SWAP_EXACT_IN:
-        return { minOut: decodeV2ExactIn(inputs[i]), command, permitAmount };
+        legs.push(decodeV2ExactIn(inputs[i]));
+        firstSwapCommand ??= command;
+        break;
       case CMD.V2_SWAP_EXACT_OUT:
-        return { minOut: decodeV2ExactOut(inputs[i]), command, permitAmount };
+        legs.push(decodeV2ExactOut(inputs[i]));
+        firstSwapCommand ??= command;
+        break;
       case CMD.V4_SWAP:
-        return { minOut: decodeV4Swap(inputs[i]), command, permitAmount };
+        legs.push({ recipient: MSG_SENDER, minOut: decodeV4Swap(inputs[i]), command });
+        firstSwapCommand ??= command;
+        break;
       default:
         continue;
     }
   }
-  throw new Error("no swap command found in Universal Router calldata");
+  if (!legs.length) throw new Error("no swap command found in Universal Router calldata");
+
+  const tokenOut = opts.tokenOut?.toLowerCase();
+  const sweep = tokenOut ? sweeps.find((s) => s.token === tokenOut) : sweeps.find((s) => s.amountMin > 0n);
+  if (sweep) {
+    return { minOut: sweep.amountMin, command: firstSwapCommand!, permitAmount, floorSource: "sweep" };
+  }
+  const finalRecipients = new Set([MSG_SENDER, opts.swapper?.toLowerCase()].filter(Boolean));
+  const finalLegs = legs.filter((l) => finalRecipients.has(l.recipient) && l.recipient !== ADDRESS_THIS);
+  const counted = finalLegs.length ? finalLegs : legs;
+  const minOut = counted.reduce((sum, l) => sum + l.minOut, 0n);
+  return { minOut, command: firstSwapCommand!, permitAmount, floorSource: "swap" };
 }
 
 export interface SimulationInput {
   chainId: number;
   swapTx: SwapTransaction;
   swapper: Address;
+  /** Expected output token; identifies the SWEEP floor on split routes. */
+  tokenOut?: Address;
   /** Quoted output amount from /quote (tokenOut base units). */
   quotedOut: bigint;
   /** Trade input amount (tokenIn base units), for the permit-amount guard. */
@@ -315,7 +375,7 @@ export async function simulateSwap(reader: ChainReader, input: SimulationInput):
   // 2. Slippage floor from calldata
   let decoded: DecodedSwap;
   try {
-    decoded = decodeSwapMinOut(input.swapTx.data);
+    decoded = decodeSwapMinOut(input.swapTx.data, { tokenOut: input.tokenOut, swapper: input.swapper });
   } catch (err) {
     return block(`simulation: cannot verify amountOutMinimum — ${(err as Error).message}`);
   }
@@ -331,7 +391,7 @@ export async function simulateSwap(reader: ChainReader, input: SimulationInput):
     );
   }
   reasons.push(
-    `simulation: amountOutMinimum ${decoded.minOut} >= policy floor ${floor} (quoted ${input.quotedOut})`,
+    `simulation: amountOutMinimum ${decoded.minOut} >= policy floor ${floor} (quoted ${input.quotedOut}, floor from ${decoded.floorSource === "sweep" ? "SWEEP amountMin (split route)" : "swap command"})`,
   );
   if (decoded.permitAmount !== undefined && decoded.permitAmount > input.amountIn) {
     return block(

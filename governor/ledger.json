@@ -1,0 +1,26 @@
+[
+  {
+    "timestamp": "2026-12-05T00:57:14.402Z",
+    "tokenOut": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "usdValue": 47.046043,
+    "txHash": "0xaadd89bfec32feafb0d00079e64e9f8931bf3b79fe3d4054fb891afb1e89598c"
+  },
+  {
+    "timestamp": "2026-12-05T01:08:30.240Z",
+    "tokenOut": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+    "usdValue": 29.966902,
+    "txHash": "0xd14b5464caabb6265937fce622ff05edaa5087bba5ed6021db3cafd92c4a0139"
+  },
+  {
+    "timestamp": "2026-12-05T01:18:36.891Z",
+    "tokenOut": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+    "usdValue": 14.971759,
+    "txHash": "0x35c4cfddf096bff533045b93d88fc8a2d6212864363b665c1f53606a707fa655"
+  },
+  {
+    "timestamp": "2026-12-05T01:20:15.409Z",
+    "tokenOut": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "usdValue": 23.521236,
+    "txHash": "0x7316629be521c0ce516bb4f4db0379c20fd4818abf9cdd6be63db24b602c7964"
+  }
+]

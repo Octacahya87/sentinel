@@ -1,0 +1,56 @@
+{
+  "hash": "0x8ef1bea807efa1ba1989abf2ff0b2abf6e23c1a8a1c5a0967b06f910b79397a0",
+  "payload": {
+    "version": "sentinel-attestation/2",
+    "token": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+    "chainId": 1301,
+    "scannerVersion": "sentinel-scanner/0.1.0",
+    "policyHash": "0xeea46d071857008e65f024447eb186daf6e9931ea482706a5f71e6a3cecc77e4",
+    "checks": [
+      {
+        "id": "contract",
+        "status": "PASS",
+        "reason": "Contract code present"
+      },
+      {
+        "id": "proxy",
+        "status": "BLOCK",
+        "reason": "Upgradeable proxy (implementation() getter): token logic can be replaced after purchase"
+      },
+      {
+        "id": "owner-powers",
+        "status": "PASS",
+        "reason": "No dangerous owner powers detected"
+      },
+      {
+        "id": "source",
+        "status": "WARN",
+        "reason": "No verified source on Sourcify; bytecode analysis only"
+      },
+      {
+        "id": "liquidity",
+        "status": "UNKNOWN",
+        "reason": "No liquidity pair supplied for this scan"
+      },
+      {
+        "id": "honeypot",
+        "status": "UNKNOWN",
+        "reason": "No funded pair/holder available for transfer simulation"
+      }
+    ],
+    "verdict": "BLOCK",
+    "gateDecision": "BLOCK",
+    "providers": [
+      {
+        "provider": "sentinel-scanner",
+        "decision": "DENIED"
+      }
+    ],
+    "timestamp": "2026-12-05T01:01:12.677Z",
+    "gateReasons": [
+      "internal: [proxy] Upgradeable proxy (implementation() getter): token logic can be replaced after purchase",
+      "internal: [source] No verified source on Sourcify; bytecode analysis only"
+    ],
+    "stage": "scan"
+  }
+}
