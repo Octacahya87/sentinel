@@ -6,7 +6,7 @@ import { getConfig, loadEnv } from "../config.js";
 import { PERMISSIONED_RESOLVER_ABI } from "./abis.js";
 import { AGENT_NAME, dnsEncode } from "./addresses.js";
 import { loadDeployment } from "./register.js";
-import { RECORD_KEYS } from "./records.js";
+import { initialRecords, RECORD_KEYS } from "./records.js";
 
 /**
  * The agent key (EAC-delegated) publishes its own attestation hash + verdict.
@@ -43,4 +43,41 @@ export async function publishAttestationToEns(entry: AttestationIndexEntry): Pro
   });
   await publicClient.waitForTransactionReceipt({ hash: verdictTx });
   return { attestationTx, verdictTx };
+}
+
+/**
+ * The name owner (build key) republishes the risk policy + capabilities
+ * records when the policy version changes. Policy records are owner-held
+ * by design: the EAC-delegated agent key can update attestations, never
+ * the policy it is judged against.
+ */
+export async function publishPolicyToEns(): Promise<{ policyTx: Hex; capabilitiesTx: Hex }> {
+  loadEnv();
+  const deployment = loadDeployment();
+  if (!deployment) throw new Error("ens/deployment.json missing — run ens:register first");
+  const cfg = getConfig();
+  if (!cfg.buildPrivateKey) throw new Error("BUILD_PRIVATE_KEY missing in .env");
+  const account = privateKeyToAccount(cfg.buildPrivateKey);
+  const transport = http(cfg.sepoliaRpcUrl);
+  const publicClient = createPublicClient({ chain: sepolia, transport });
+  const wallet = createWalletClient({ account, chain: sepolia, transport });
+  const dns = dnsEncode(AGENT_NAME);
+  const records = initialRecords();
+
+  const policyTx = await wallet.writeContract({
+    address: deployment.resolver,
+    abi: PERMISSIONED_RESOLVER_ABI,
+    functionName: "setText",
+    args: [dns, RECORD_KEYS.policy, records[RECORD_KEYS.policy]],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: policyTx });
+
+  const capabilitiesTx = await wallet.writeContract({
+    address: deployment.resolver,
+    abi: PERMISSIONED_RESOLVER_ABI,
+    functionName: "setText",
+    args: [dns, RECORD_KEYS.capabilities, records[RECORD_KEYS.capabilities]],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: capabilitiesTx });
+  return { policyTx, capabilitiesTx };
 }

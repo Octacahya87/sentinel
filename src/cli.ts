@@ -1,17 +1,22 @@
-import type { Address } from "viem";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { formatEther, parseEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { sepolia, unichainSepolia } from "viem/chains";
 import { buildAttestation, publishAttestation } from "./attestation/attestation.js";
 import { ViemChainReader } from "./chain/reader.js";
 import { getConfig } from "./config.js";
 import { buildAndSimulateMirror } from "./ens/mirror.js";
-import { publishAttestationToEns } from "./ens/publish.js";
+import { publishAttestationToEns, publishPolicyToEns } from "./ens/publish.js";
 import { loadDeployment, registerEns } from "./ens/register.js";
 import { verifyEns } from "./ens/verify.js";
+import { executeTrade, type ExecutionOutcome } from "./execution/execute.js";
+import { createLiveWallet } from "./execution/live.js";
 import { evaluateGate } from "./gate/gate.js";
-import { DEFAULT_POLICY } from "./gate/policy.js";
-import { ExternalVerdictProvider, InternalScannerProvider } from "./gate/verdict.js";
+import { externalKillSwitchEngaged, FileGovernorStore, SpendGovernor } from "./gate/governor.js";
+import { DEFAULT_POLICY, policyHash } from "./gate/policy.js";
+import { ExternalVerdictProvider, InternalScannerProvider, type TradeIntent } from "./gate/verdict.js";
 import { scanToken } from "./scanner/scanner.js";
-import { SEPOLIA_DEMO, UniswapClient } from "./uniswap/client.js";
+import { SEPOLIA_DEMO, UNICHAIN_SEPOLIA_DEMO, UniswapClient } from "./uniswap/client.js";
 
 const [command, ...rest] = process.argv.slice(2);
 const arg = (name: string) => {
@@ -106,8 +111,137 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(quote, null, 2).slice(0, 2000));
       break;
     }
+    case "ens-publish-policy": {
+      const txs = await publishPolicyToEns();
+      console.log(`policy ${DEFAULT_POLICY.version} hash ${policyHash(DEFAULT_POLICY)}`);
+      console.log(`ENS policy tx ${txs.policyTx}`);
+      console.log(`ENS capabilities tx ${txs.capabilitiesTx}`);
+      break;
+    }
+    case "governor-status": {
+      const governor = new SpendGovernor(DEFAULT_POLICY, new FileGovernorStore(), {
+        killSwitchOverride: () => externalKillSwitchEngaged(),
+      });
+      console.log(
+        JSON.stringify(
+          {
+            policyVersion: DEFAULT_POLICY.version,
+            perTradeCapUsd: DEFAULT_POLICY.perTradeCapUsd,
+            dailyCapUsd: DEFAULT_POLICY.dailyCapUsd,
+            spentTodayUsd: governor.spentTodayUsd(),
+            killSwitchEngaged: governor.killSwitchEngaged(),
+            allowlistOnly: DEFAULT_POLICY.allowlistOnly,
+          },
+          null,
+          2,
+        ),
+      );
+      break;
+    }
+    case "execute-demo": {
+      // Day-2 end-to-end demo: BLOCK refusal first (Sepolia honeypot),
+      // then a real guarded Uniswap execution. Every outcome is attested
+      // and published to ENS; evidence lands in executions/.
+      if (!cfg.uniswapApiKey) throw new Error("UNISWAP_API_KEY missing in .env");
+      const agentPk = process.env.AGENT_PRIVATE_KEY as Hex | undefined;
+      if (!agentPk) throw new Error("AGENT_PRIVATE_KEY missing in .env");
+      const agent = privateKeyToAccount(agentPk);
+      const chainName = arg("chain") ?? "sepolia";
+      const amountIn = parseEther(arg("amount-eth") ?? "0.001");
+      const only = arg("only");
+      const chain =
+        chainName === "unichain-sepolia"
+          ? { viem: unichainSepolia, rpc: cfg.unichainSepoliaRpcUrl, demo: UNICHAIN_SEPOLIA_DEMO, label: "Unichain Sepolia" }
+          : { viem: sepolia, rpc: cfg.sepoliaRpcUrl, demo: SEPOLIA_DEMO, label: "Ethereum Sepolia" };
+      const reader = new ViemChainReader(chain.demo.chainId, chain.rpc);
+      const wallet = createLiveWallet(agent, chain.viem, chain.rpc);
+      const governor = new SpendGovernor(DEFAULT_POLICY, new FileGovernorStore(), {
+        killSwitchOverride: () => externalKillSwitchEngaged(),
+      });
+      const deps = {
+        reader,
+        uniswap: new UniswapClient(cfg.uniswapApiKey),
+        wallet,
+        policy: DEFAULT_POLICY,
+        governor,
+      };
+      const evidence: Record<string, unknown> = {
+        chain: chain.label,
+        chainId: chain.demo.chainId,
+        agent: agent.address,
+        amountInWei: amountIn.toString(),
+        policyHash: policyHash(DEFAULT_POLICY),
+        startedAt: new Date().toISOString(),
+        runs: [] as unknown[],
+      };
+      const runs = evidence.runs as Array<Record<string, unknown>>;
+      const runOne = async (label: string, intent: TradeIntent): Promise<ExecutionOutcome> => {
+        console.log(`\n=== ${label} ===`);
+        const outcome = await executeTrade(intent, deps);
+        console.log(`decision: ${outcome.decision.decision} (stage ${outcome.decision.stage})`);
+        for (const r of outcome.decision.reasons) console.log(` - ${r}`);
+        console.log(`attestation ${outcome.entry.hash} -> attestations/${outcome.entry.file}`);
+        if (outcome.txHash) console.log(`swap tx ${outcome.txHash}`);
+        for (const s of outcome.setupTxs) console.log(`setup tx (${s.label}) ${s.hash}`);
+        const ensTxs = await publishAttestationToEns(outcome.entry);
+        console.log(`ENS attestation tx ${ensTxs.attestationTx}`);
+        console.log(`ENS verdict tx ${ensTxs.verdictTx}`);
+        runs.push({
+          label,
+          decision: outcome.decision.decision,
+          stage: outcome.decision.stage,
+          reasons: outcome.decision.reasons,
+          attestationHash: outcome.entry.hash,
+          attestationFile: outcome.entry.file,
+          txHash: outcome.txHash ?? null,
+          setupTxs: outcome.setupTxs,
+          quotedOut: outcome.quotedOut?.toString() ?? null,
+          actualOut: outcome.actualOut?.toString() ?? null,
+          usdValue: outcome.usdValue ?? null,
+          quoteRequestId: outcome.quoteRequestId ?? null,
+          routeString: outcome.routeString ?? null,
+          ensAttestationTx: ensTxs.attestationTx,
+          ensVerdictTx: ensTxs.verdictTx,
+        });
+        return outcome;
+      };
+
+      console.log(`agent ${agent.address} on ${chain.label}; balance ${formatEther(await reader.getBalance(agent.address))} ETH`);
+      if (chain.demo.chainId === SEPOLIA_DEMO.chainId && only !== "pass") {
+        const tokens = JSON.parse(readFileSync("deployments/test-tokens.json", "utf8")) as {
+          addresses: Record<string, Address>;
+        };
+        await runOne("BLOCK demo — honeypot intent (WETH -> HONEY)", {
+          chainId: chain.demo.chainId,
+          tokenIn: chain.demo.weth,
+          tokenOut: tokens.addresses.HoneypotToken,
+          amountIn,
+          pair: tokens.addresses.DemoPair,
+          swapper: agent.address,
+        });
+      }
+      if (only !== "block") {
+        await runOne(`PASS demo — guarded execution (WETH -> USDC) on ${chain.label}`, {
+          chainId: chain.demo.chainId,
+          tokenIn: chain.demo.weth,
+          tokenOut: chain.demo.usdc,
+          amountIn,
+          swapper: agent.address,
+        });
+      }
+      evidence.finishedAt = new Date().toISOString();
+      evidence.agentBalanceAfterEth = formatEther(await reader.getBalance(agent.address));
+      evidence.governorSpentTodayUsd = governor.spentTodayUsd();
+      mkdirSync("executions", { recursive: true });
+      const evidencePath = `executions/${chain.demo.chainId}-latest.json`;
+      writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
+      console.log(`\nevidence -> ${evidencePath}`);
+      break;
+    }
     default:
-      console.log("usage: sentinel <scan|gate-demo|ens-register|ens-verify|mirror-simulate|uniswap-smoke> [token] [--pair 0x...]");
+      console.log(
+        "usage: sentinel <scan|gate-demo|execute-demo|governor-status|ens-register|ens-verify|ens-publish-policy|mirror-simulate|uniswap-smoke> [--chain sepolia|unichain-sepolia] [--amount-eth 0.001] [--only pass|block]",
+      );
       process.exitCode = 1;
   }
 }

@@ -48,7 +48,7 @@ The agent's identity is **`sentinel.octacahya.eth`** on Sepolia ENSv2, registere
 | `com.sentinel.capabilities` | Agent capabilities + repo |
 | `com.sentinel.payment` | Preferred payment asset/chain (USDC on Sepolia) |
 
-Enhanced Access Control: the agent key is delegated **only** the `com.sentinel.attestation` and `com.sentinel.verdict` text roles (`authorizeTextRoles`), so the agent updates its own attestation records without holding the name-owner key. The same records are mirrored to `octacahya.eth` on Ethereum mainnet (payload prepared + simulated in [`ens/mainnet-mirror-payload.json`](ens/mainnet-mirror-payload.json)).
+Enhanced Access Control: the agent key is delegated **only** the `com.sentinel.attestation` and `com.sentinel.verdict` text roles (`authorizeTextRoles`), so the agent updates its own attestation records without holding the name-owner key. The Sepolia name is the canonical identity for this submission; a mainnet mirror to `octacahya.eth` was evaluated (payload prepared + simulated in [`ens/mainnet-mirror-payload.json`](ens/mainnet-mirror-payload.json)) and intentionally skipped by the owner's decision, since the Sepolia ENSv2 name is registered and resolving.
 
 ## Uniswap integration
 

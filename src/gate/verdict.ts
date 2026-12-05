@@ -40,6 +40,17 @@ export class InternalScannerProvider implements VerdictProvider {
   constructor(private readonly reader: ChainReader) {}
 
   async getVerdict(intent: TradeIntent): Promise<ProviderVerdict> {
+    // A reader bound to another chain would silently scan the wrong
+    // contracts. Refuse instead of attesting evidence from the wrong chain.
+    if (intent.chainId !== this.reader.chainId) {
+      return {
+        provider: this.name,
+        decision: "DENIED",
+        reasons: [
+          `chain mismatch: intent chain ${intent.chainId} but scanner reader on chain ${this.reader.chainId}`,
+        ],
+      };
+    }
     const report = await scanToken(
       { chainId: intent.chainId, token: intent.tokenOut, pair: intent.pair, holder: intent.swapper },
       { reader: this.reader },
@@ -53,7 +64,7 @@ export class InternalScannerProvider implements VerdictProvider {
   }
 }
 
-/** Expected x402 verdict payload from an external oracle (Naysayer shape). */
+/** Expected x402 verdict payload from an external signed-verdict oracle. */
 export interface ExternalVerdictPayload {
   token: Address;
   chainId: number;
@@ -66,11 +77,13 @@ export interface ExternalVerdictPayload {
 }
 
 /**
- * External signed-verdict provider (Naysayer adapter).
- * Day 1: interface + HTTP transport + payload validation are real; signature
- * verification lands with the Day-2 integration once the oracle publishes its
- * signer scheme. Until then the provider is feature-flagged OFF and the gate
- * treats UNAVAILABLE as "internal verdict decides" (never fail-open).
+ * External signed-verdict provider — the extension point, not a claimed
+ * integration. Sentinel ships solo: this provider is feature-flagged OFF
+ * in the policy, no external oracle is contacted in the demo path, and
+ * the gate treats UNAVAILABLE as "internal verdict decides" (never
+ * fail-open). The transport + payload validation below are real so a
+ * future signed-verdict oracle can slot in without gate rework; signature
+ * verification would land with that integration.
  */
 export class ExternalVerdictProvider implements VerdictProvider {
   readonly name = "external-x402";

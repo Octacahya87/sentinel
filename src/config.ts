@@ -14,6 +14,7 @@ export function loadEnv(path = resolve(process.cwd(), ".env")): void {
 
 export interface SentinelConfig {
   sepoliaRpcUrl: string;
+  unichainSepoliaRpcUrl: string;
   mainnetRpcUrl: string;
   buildPrivateKey?: `0x${string}`;
   uniswapApiKey?: string;
@@ -26,6 +27,7 @@ export function getConfig(): SentinelConfig {
   const pk = process.env.BUILD_PRIVATE_KEY;
   return {
     sepoliaRpcUrl: process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com",
+    unichainSepoliaRpcUrl: process.env.UNICHAIN_SEPOLIA_RPC_URL ?? "https://sepolia.unichain.org",
     mainnetRpcUrl: process.env.MAINNET_RPC_URL ?? "https://ethereum-rpc.publicnode.com",
     buildPrivateKey: pk && /^0x[0-9a-fA-F]{64}$/.test(pk) ? (pk as `0x${string}`) : undefined,
     uniswapApiKey: process.env.UNISWAP_API_KEY || undefined,

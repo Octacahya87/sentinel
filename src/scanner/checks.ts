@@ -117,10 +117,33 @@ export async function checkProxy(reader: ChainReader, ctx: ScanContext): Promise
   } catch {
     /* no implementation() getter — not this proxy style */
   }
-  const code = (await reader.getCode(ctx.token)) ?? "0x";
+  const code = ((await reader.getCode(ctx.token)) ?? "0x").toLowerCase();
   // EIP-1167 minimal proxy prefix
-  if (code.toLowerCase().startsWith("0x363d3d373d3d3d363d73")) {
+  if (code.startsWith("0x363d3d373d3d3d363d73")) {
     return { id: "proxy", status: "WARN", reason: "EIP-1167 minimal proxy (immutable target)", evidence };
+  }
+  // Diamond (EIP-2535): facets can be cut in/out after purchase. The
+  // diamondCut selector in the dispatcher is the tell.
+  if (code.includes(selectorOf("diamondCut((address,uint8,bytes4[])[],address,bytes)").slice(2))) {
+    return {
+      id: "proxy",
+      status: "BLOCK",
+      reason: "Diamond proxy (EIP-2535 diamondCut): token logic facets can be replaced after purchase",
+      evidence: { ...evidence, diamondCut: true },
+    };
+  }
+  // Self-upgrade functions without an EIP-1967 slot (custom UUPS-style
+  // storage): the token can still replace its own logic.
+  const upgradeSelectors = ["upgradeTo(address)", "upgradeToAndCall(address,bytes)"].filter((s) =>
+    code.includes(selectorOf(s).slice(2)),
+  );
+  if (upgradeSelectors.length) {
+    return {
+      id: "proxy",
+      status: "BLOCK",
+      reason: `Upgrade functions present (${upgradeSelectors.join(", ")}): token logic can be replaced after purchase`,
+      evidence: { ...evidence, upgradeSelectors },
+    };
   }
   return { id: "proxy", status: "PASS", reason: "No proxy pattern detected", evidence };
 }
@@ -147,13 +170,30 @@ export async function checkOwnerPowers(
     if (owner !== undefined) {
       return { id: "owner-powers", status: "WARN", reason: `Critical powers exist (${groups}) but ownership is renounced`, evidence };
     }
-    return { id: "owner-powers", status: "WARN", reason: `Critical powers detected (${groups}); holder not confirmable via owner()`, evidence };
+    // No owner() to confirm renounced: role-based tokens (AccessControl
+    // MINTER_ROLE etc.) hide the holder exactly this way. Fail closed —
+    // a mint/blacklist surface whose holder cannot be proven renounced
+    // is treated as live. Canonical assets are handled by the allowlist.
+    return {
+      id: "owner-powers",
+      status: "BLOCK",
+      reason: `Critical powers detected (${groups}); no owner() to confirm renounced — fail-closed`,
+      evidence,
+    };
   }
   if (Object.keys(elevated).length && ownerLive) {
     return {
       id: "owner-powers",
       status: "WARN",
       reason: `Live owner holds elevated powers: ${Object.keys(elevated).join(", ")}`,
+      evidence,
+    };
+  }
+  if (Object.keys(elevated).length && owner === undefined) {
+    return {
+      id: "owner-powers",
+      status: "WARN",
+      reason: `Elevated powers detected (${Object.keys(elevated).join(", ")}); holder not confirmable via owner()`,
       evidence,
     };
   }
@@ -177,7 +217,18 @@ const PAIR_ABI = [
   { type: "function", name: "getReserves", stateMutability: "view", inputs: [], outputs: [{ type: "uint112" }, { type: "uint112" }, { type: "uint32" }] },
   { type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "token0", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+  { type: "function", name: "token1", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
 ] as const;
+
+async function readAddress(reader: ChainReader, to: Address, data: Hex): Promise<Address | undefined> {
+  try {
+    const out = await reader.call({ to, data });
+    return out.length >= 66 ? (`0x${out.slice(26, 66)}` as Address) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function readUint(reader: ChainReader, to: Address, data: Hex): Promise<bigint | undefined> {
   try {
@@ -193,6 +244,22 @@ export async function checkLiquidity(reader: ChainReader, ctx: ScanContext): Pro
     return { id: "liquidity", status: "UNKNOWN", reason: "No liquidity pair supplied for this scan", evidence: {} };
   }
   const pair = ctx.pair;
+  // The pair must actually contain this token. A caller-supplied pair for
+  // a different token (e.g. a decoy pair with burned LP) must not credit
+  // this token with locked liquidity.
+  const [token0, token1] = await Promise.all([
+    readAddress(reader, pair, encodeFunctionData({ abi: PAIR_ABI, functionName: "token0" })),
+    readAddress(reader, pair, encodeFunctionData({ abi: PAIR_ABI, functionName: "token1" })),
+  ]);
+  const pairTokens = [token0, token1].filter((t): t is Address => t !== undefined);
+  if (pairTokens.length && !pairTokens.some((t) => t.toLowerCase() === ctx.token.toLowerCase())) {
+    return {
+      id: "liquidity",
+      status: "WARN",
+      reason: "Supplied pair does not contain this token; liquidity evidence ignored",
+      evidence: { pair, pairTokens },
+    };
+  }
   const [totalSupply, burned] = await Promise.all([
     readUint(reader, pair, encodeFunctionData({ abi: PAIR_ABI, functionName: "totalSupply" })),
     readUint(reader, pair, encodeFunctionData({ abi: PAIR_ABI, functionName: "balanceOf", args: [DEAD] })),
@@ -201,7 +268,7 @@ export async function checkLiquidity(reader: ChainReader, ctx: ScanContext): Pro
     return { id: "liquidity", status: "WARN", reason: "Pair has no LP supply or is unreadable", evidence: { pair } };
   }
   const burnShare = Number(((burned ?? 0n) * 10000n) / totalSupply) / 10000;
-  const evidence = { pair, totalSupply: totalSupply.toString(), burnedLp: (burned ?? 0n).toString(), burnShare };
+  const evidence = { pair, pairTokens, totalSupply: totalSupply.toString(), burnedLp: (burned ?? 0n).toString(), burnShare };
   if (burnShare >= 0.8) return { id: "liquidity", status: "PASS", reason: `LP ${(burnShare * 100).toFixed(1)}% burned (locked by burn)`, evidence };
   if (burnShare >= 0.5) return { id: "liquidity", status: "WARN", reason: `LP only ${(burnShare * 100).toFixed(1)}% burned; remainder can be pulled`, evidence };
   return { id: "liquidity", status: "WARN", reason: "LP not locked by burn; liquidity can be removed by holders", evidence };
@@ -212,8 +279,14 @@ const ERC20_TRANSFER_ABI = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
 ] as const;
 
-async function simulateTransfer(reader: ChainReader, token: Address, from: Address, to: Address): Promise<boolean> {
-  const data = encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [to, 1n] });
+async function simulateTransfer(
+  reader: ChainReader,
+  token: Address,
+  from: Address,
+  to: Address,
+  amount = 1n,
+): Promise<boolean> {
+  const data = encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [to, amount] });
   try {
     await reader.call({ to: token, data, from });
     return true;
@@ -254,6 +327,18 @@ export async function checkHoneypot(reader: ChainReader, ctx: ScanContext): Prom
     if (holderBalance !== undefined && holderBalance > 0n) {
       if (ctx.pair) {
         simulations["holder->pair (sell)"] = await simulateTransfer(reader, ctx.token, ctx.holder, ctx.pair);
+        // Threshold honeypots let dust sells pass and block real exits.
+        // Simulate selling the holder's full balance too: a token that
+        // only lets 1 wei out is still a honeypot.
+        if (holderBalance > 1n) {
+          simulations["holder->pair (sell, full balance)"] = await simulateTransfer(
+            reader,
+            ctx.token,
+            ctx.holder,
+            ctx.pair,
+            holderBalance,
+          );
+        }
       }
       simulations["holder->dead"] = await simulateTransfer(reader, ctx.token, ctx.holder, DEAD);
     } else {

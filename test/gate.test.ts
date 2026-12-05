@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { evaluateGate } from "../src/gate/gate.js";
 import { DEFAULT_POLICY, type RiskPolicy } from "../src/gate/policy.js";
 import { InternalScannerProvider, type TradeIntent, type VerdictProvider } from "../src/gate/verdict.js";
-import { HOLDER, HONEYPOT, PAIR, SAFE, standardFixtures } from "./fixtures.js";
+import { HOLDER, HONEYPOT, PAIR, SAFE, standardFixtures, WETH } from "./fixtures.js";
 
 const intent = (tokenOut: typeof SAFE): TradeIntent => ({
   chainId: 11155111,
-  tokenIn: SAFE,
+  tokenIn: WETH,
   tokenOut,
   amountIn: 1_000n,
   pair: PAIR,
@@ -72,5 +72,27 @@ describe("gate", () => {
     const d = await evaluateGate(intent(HONEYPOT), new InternalScannerProvider(standardFixtures()), policy);
     expect(d.decision).toBe("EXECUTE");
     expect(d.verdicts[0].report?.verdict).toBe("BLOCK");
+  });
+
+  it("blocks a self-swap intent before any provider verdict", async () => {
+    const selfSwap: TradeIntent = { ...intent(SAFE), tokenIn: SAFE };
+    const d = await evaluateGate(selfSwap, new InternalScannerProvider(standardFixtures()), DEFAULT_POLICY);
+    expect(d.decision).toBe("BLOCK");
+    expect(d.stage).toBe("intent");
+    expect(d.verdicts).toHaveLength(0);
+  });
+
+  it("blocks a zero-amount intent", async () => {
+    const zero: TradeIntent = { ...intent(SAFE), amountIn: 0n };
+    const d = await evaluateGate(zero, new InternalScannerProvider(standardFixtures()), DEFAULT_POLICY);
+    expect(d.decision).toBe("BLOCK");
+    expect(d.stage).toBe("intent");
+  });
+
+  it("denies when the intent chain differs from the scanner reader chain", async () => {
+    const wrongChain: TradeIntent = { ...intent(SAFE), chainId: 1301 };
+    const d = await evaluateGate(wrongChain, new InternalScannerProvider(standardFixtures()), DEFAULT_POLICY);
+    expect(d.decision).toBe("BLOCK");
+    expect(d.reasons.join(" ")).toContain("chain mismatch");
   });
 });

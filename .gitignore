@@ -5,3 +5,6 @@ dist/
 !.env.example
 *.log
 coverage/
+
+# governor kill-switch marker is operator-local state, never committed
+governor/KILL
