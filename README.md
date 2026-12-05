@@ -16,6 +16,8 @@ If the token is a rug or a honeypot, the trade never reaches the signature step 
 
 **https://octacahya87.github.io/sentinel/** — resolves `sentinel.octacahya.eth` live via the ENS Universal Resolver and reads its attestation records in your browser. No hard-coded values.
 
+**Demo video:** https://octacahya87.github.io/sentinel/sentinel-demo.mp4 — the guarded execution, the refused unlimited approval, the honeypot BLOCK, and the ENS audit trail, with real transaction hashes.
+
 ## How the gate works
 
 1. **Quote** — the agent requests a Uniswap Trading API quote (`POST /v1/quote`).
