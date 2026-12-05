@@ -39,10 +39,14 @@ At `slippageTolerance: 0.5`, quoted out `14971759`, the API's minimum was `14896
 
 ## Day 3 — 6 Dec 2026
 
-_(final integration notes)_
+Final day: ENS attestation publish + submission prep. No new Trading API
+integration work and no new API friction — the quote → approval → permit →
+swap path ran unchanged from Day 2. The re-scoped-permit behavior (Friction 2)
+remains the load-bearing property for a safety-gated agent: `/swap` accepted
+exact-amount permits on both chains throughout.
 
 ## Summary for the feedback form
 
 - Integration successful: yes — 4 guarded swaps confirmed on-chain across Ethereum Sepolia and Unichain Sepolia (Day 2); every API request succeeded.
 - Biggest blocker: none blocking; the sharpest edges are safety defaults (unlimited approval from `/check_approval`, max-uint160 permit amount in `/quote`) and undocumented split-route calldata shape (SWEEP floor, per-leg rounding). All worked around without weakening the gate.
-- Docs/support rating: _finalized Day 3_
+- Docs/support rating: 4 / 5 — the quote/swap path was fast and the auto-provisioned Default key removed setup friction; permit re-scoping and the split-route calldata layout are undocumented, which cost the most integration time.
